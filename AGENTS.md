@@ -41,7 +41,7 @@ pi-coding-agent-skills/
 │       └── install.sh      ← Symlinks to ~/bin + systemd user service
 ├── extensions/             ← TypeScript extension files
 │   ├── answer.ts           ← Q&A extraction hook for assistant messages
-│   ├── pi-sessions.ts      ← /pi-sessions command + ctrl+shift+s: start service, open browser
+│   ├── pi-sessions.ts      ← /pi-sessions command: start service, open browser
 │   └── uv.ts               ← Bash tool wrapper: blocks forbidden Python commands, prepends shims to PATH
 └── lib/                    ← Shared modules imported by extensions (NOT loaded as extensions)
     └── uv-guard.ts         ← Single copy of the uv policy, shared by uv.ts and ssh-servers/ssh.ts
@@ -89,7 +89,7 @@ pi-coding-agent-skills/
 
 1. **A program the *user* runs belongs in `tools/`, not `skills/`.** Skills are model-invoked instructions; tools are standalone executables (web UIs, CLIs, installers) that the agent does not perform.
 2. **`tools/` is not symlinked into `~/.pi/agent/`** — pi does not auto-load it. Reference it by absolute path from the repo, or wire it up with a thin extension.
-3. **Wire-up, if any, goes in an extension.** `extensions/pi-sessions.ts` registers `/pi-sessions` and `ctrl+shift+s` to start the service and open the browser; all app logic stays in `tools/pi-sessions/pi-sessions.py`.
+3. **Wire-up, if any, goes in an extension.** `extensions/pi-sessions.ts` registers `/pi-sessions` to start the service and open the browser; all app logic stays in `tools/pi-sessions/pi-sessions.py`.
 4. **A tool must ship `install.sh`** (idempotent, symlinks into `~/bin`, optionally a systemd user unit). Scripts must be executable and stdlib-only where possible (see `tools/pi-sessions/pi-sessions.py`, a `uv` script with inline metadata).
 5. **Command naming:** pick a name that is unambiguous in the `/` menu. `/pi-sessions` mirrors the launcher, unit, and directory; never register `/sessions` (one character from the built-in `/session`).
 
@@ -143,7 +143,7 @@ pi-coding-agent-skills/
 |-----------|---------|-------------|
 | `answer.ts` | Extract questions from assistant messages into interactive Q&A | Uses `complete()` for LLM extraction, custom `QnAComponent` TUI, prefers OpenCode Go models |
 | `tokens-per-second.ts` | Display real-time token generation speed during streaming | Tracks `message_start`/`message_update`/`message_end` events, shows TPS in status bar, `/tps` command to toggle |
-| `pi-sessions.ts` | Open the local session browser | `/pi-sessions` command + `ctrl+shift+s`; starts `pi-sessions.service` (or spawns the app detached), opens <http://127.0.0.1:8787/>. User-facing only — no agent-facing tool. Command is `/pi-sessions`, never `/sessions`, to stay legible next to built-in `/session` |
+| `pi-sessions.ts` | Open the local session browser | `/pi-sessions` command; starts `pi-sessions.service` (or spawns the app detached), opens <http://127.0.0.1:8787/>. User-facing only — no agent-facing tool. Command is `/pi-sessions`, never `/sessions`, to stay legible next to built-in `/session` |
 | `uv.ts` | Redirect Python tooling to uv equivalents | `createBashTool` with `commandPrefix` (PATH shims) + `spawnHook` (regex block), intercepts pip/pip3/poetry and python -m pip/venv/py_compile. Policy itself lives in `lib/uv-guard.ts` (shared with `ssh-servers/ssh.ts`); steps aside when pi runs with `--ssh`. |
 
 ## Testing

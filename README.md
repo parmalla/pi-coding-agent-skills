@@ -65,7 +65,7 @@ extensions/
 | [answer](extensions/answer.ts) | Extract questions from assistant responses into an interactive Q&A — use `/answer` command or `Ctrl+.` shortcut |
 | [tokens-per-second](extensions/tokens-per-second.ts) | Display real-time token generation speed (TPS) during assistant streaming — use `/tps` command to toggle or show last stats |
 | [uv](extensions/uv.ts) | Redirect Python tooling to uv — blocks pip/poetry/venv and redirects python through `uv run`. Policy lives in [lib/uv-guard.ts](lib/uv-guard.ts), shared with `ssh-servers/ssh.ts` |
-| [pi-sessions](extensions/pi-sessions.ts) | Open the local session browser — `/pi-sessions` command or `ctrl+shift+s` starts `pi-sessions.service` and opens <http://127.0.0.1:8787/>. App lives in [tools/pi-sessions/](tools/pi-sessions/) |
+| [pi-sessions](extensions/pi-sessions.ts) | Open the local session browser — the `/pi-sessions` command starts `pi-sessions.service` and opens <http://127.0.0.1:8787/>. App lives in [tools/pi-sessions/](tools/pi-sessions/) |
 
 ### Tools
 
@@ -175,7 +175,7 @@ $REPO/tools/pi-sessions/install.sh --no-service
 
 The repo stays the single source of truth — `~/bin/pi-sessions` is just a
 symlink, and the running service loads the script from this repo. Open
-<http://127.0.0.1:8787/>, run `/pi-sessions` in pi, or press `ctrl+shift+s`. See
+<http://127.0.0.1:8787/> or run `/pi-sessions` in pi. See
 [extensions/pi-sessions.ts](extensions/pi-sessions.ts).
 
 > **Note:** `tools/` is deliberately not symlinked into `~/.pi/agent/` — pi only

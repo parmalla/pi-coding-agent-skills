@@ -1,8 +1,8 @@
 /**
  * Pi Sessions Extension - Open the local session browser
  *
- * Registers the `/pi-sessions` command (and a ctrl+shift+s shortcut) which
- * starts the pi-sessions local web UI and opens it in the browser.
+ * Registers the `/pi-sessions` command, which starts the pi-sessions local web
+ * UI and opens it in the browser.
  *
  * This is a user-facing integration point, not a model capability: the app
  * lives in tools/pi-sessions/ and is never invoked by the agent on its own.
@@ -15,7 +15,6 @@
  */
 
 import type { ExtensionAPI, ExtensionCommandContext, ExtensionContext } from "@earendil-works/pi-coding-agent";
-import { Key } from "@earendil-works/pi-tui";
 import { spawn } from "node:child_process";
 import { existsSync } from "node:fs";
 import { homedir } from "node:os";
@@ -114,16 +113,5 @@ export default function (pi: ExtensionAPI) {
 	pi.registerCommand("pi-sessions", {
 		description: "Open the local pi session browser (rename, trash, search sessions)",
 		handler,
-	});
-
-	pi.registerShortcut(Key.ctrlShift("s"), {
-		description: "Open the pi session browser",
-		handler: async (ctx) => {
-			try {
-				await launch(ctx);
-			} catch (error) {
-				ctx.ui.notify(`pi-sessions failed: ${error instanceof Error ? error.message : String(error)}`, "error");
-			}
-		},
 	});
 }
