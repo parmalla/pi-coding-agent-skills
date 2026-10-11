@@ -27,6 +27,7 @@ skills/
 |-------|-------------|
 | [uv-python](skills/uv-python/) | Use `uv` instead of pip/python/venv — run scripts with `uv run`, add deps with `uv add`, inline script metadata for standalone scripts |
 | [pi-web-access](skills/pi-web-access/) | Set up and key the pi-web-access extension — one-file provider credentials, free-tier key checklist, `web-search.json` template, and status helper |
+| [pi-sessions](skills/pi-sessions/) | Local web UI for pi session JSONL files — search/browse/rename/trash sessions, transcripts rendered with pi's `/share` layout |
 
 ### Creating a New Skill
 
@@ -120,6 +121,22 @@ a template (never overwriting existing keys). See
 
 Secrets stay in `web-search-keys.env`; `web-search.json` holds only `!command`
 references to the resolver, so it is safe to copy between machines.
+
+### pi-sessions setup
+
+The `pi-sessions` skill ships a single-file local web UI for the session JSONL
+files under `~/.pi/agent/sessions/`. Its installer symlinks the script to
+`~/bin/pi-sessions` and enables a `systemd --user` service:
+
+```bash
+~/.pi/agent/skills/pi-sessions/scripts/install.sh          # ~/bin + service
+~/.pi/agent/skills/pi-sessions/scripts/install.sh --no-service
+```
+
+The repo stays the single source of truth — `~/bin/pi-sessions` is just a
+symlink, and the running service loads the script from this repo. Open
+<http://127.0.0.1:8787/>. See
+[skills/pi-sessions/SKILL.md](skills/pi-sessions/SKILL.md).
 
 If you have non-repo extensions (e.g., `omarchy-system-theme.ts`), move them to a separate directory and reference them in `settings.json`:
 
