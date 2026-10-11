@@ -1,18 +1,20 @@
 #!/bin/sh
 # Idempotently install the pi-sessions local web UI.
 #
-#   skills/pi-sessions/scripts/install.sh [--no-service] [--bin-dir DIR] [--port N]
+#   tools/pi-sessions/install.sh [--no-service] [--bin-dir DIR] [--port N]
 #
 # What it does:
-#   1. Symlinks scripts/pi-sessions.py to <bin-dir>/pi-sessions (default ~/bin).
+#   1. Symlinks pi-sessions.py to <bin-dir>/pi-sessions (default ~/bin).
 #   2. Writes and enables a systemd --user unit so the UI is always available.
 #
 # Safe to re-run. The script itself is never copied — the repo stays the single
 # source of truth and the bin entry is just a symlink.
+#
+# This is a standalone tool, not a skill: pi never runs it. The /pi-sessions
+# extension (extensions/pi-sessions.ts) starts the service and opens the page.
 set -eu
 
 SCRIPT_DIR=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
-SKILL_DIR=$(CDPATH= cd -- "$SCRIPT_DIR/.." && pwd)
 SOURCE="$SCRIPT_DIR/pi-sessions.py"
 
 BIN_DIR=${HOME}/bin

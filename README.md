@@ -27,7 +27,6 @@ skills/
 |-------|-------------|
 | [uv-python](skills/uv-python/) | Use `uv` instead of pip/python/venv — run scripts with `uv run`, add deps with `uv add`, inline script metadata for standalone scripts |
 | [pi-web-access](skills/pi-web-access/) | Set up and key the pi-web-access extension — one-file provider credentials, free-tier key checklist, `web-search.json` template, and status helper |
-| [pi-sessions](skills/pi-sessions/) | Local web UI for pi session JSONL files — search/browse/rename/trash sessions, transcripts rendered with pi's `/share` layout |
 
 ### Creating a New Skill
 
@@ -66,6 +65,28 @@ extensions/
 | [answer](extensions/answer.ts) | Extract questions from assistant responses into an interactive Q&A — use `/answer` command or `Ctrl+.` shortcut |
 | [tokens-per-second](extensions/tokens-per-second.ts) | Display real-time token generation speed (TPS) during assistant streaming — use `/tps` command to toggle or show last stats |
 | [uv](extensions/uv.ts) | Redirect Python tooling to uv — blocks pip/poetry/venv and redirects python through `uv run`. Policy lives in [lib/uv-guard.ts](lib/uv-guard.ts), shared with `ssh-servers/ssh.ts` |
+| [pi-sessions](extensions/pi-sessions.ts) | Open the local session browser — `/pi-sessions` command or `ctrl+shift+s` starts `pi-sessions.service` and opens <http://127.0.0.1:8787/>. App lives in [tools/pi-sessions/](tools/pi-sessions/) |
+
+### Tools
+
+Standalone programs that are **not** agent capabilities and are not loaded by pi. They
+ship here for convenience and are wired into pi (if at all) by a thin extension.
+
+```
+tools/
+└── pi-sessions/
+    ├── pi-sessions.py      # local session browser (uv script, stdlib only)
+    └── install.sh          # symlink to ~/bin + systemd --user service
+```
+
+`pi-sessions` is a user-facing web UI, not something the agent runs, so it lives here
+rather than in `skills/`. The `/pi-sessions` extension only starts the service and opens
+the page. Install it with:
+
+```bash
+$REPO/tools/pi-sessions/install.sh            # ~/bin symlink + systemd user service
+$REPO/tools/pi-sessions/install.sh --no-service
+```
 
 ### Shared modules
 
@@ -143,19 +164,23 @@ references to the resolver, so it is safe to copy between machines.
 
 ### pi-sessions setup
 
-The `pi-sessions` skill ships a single-file local web UI for the session JSONL
-files under `~/.pi/agent/sessions/`. Its installer symlinks the script to
-`~/bin/pi-sessions` and enables a `systemd --user` service:
+`tools/pi-sessions/` ships a single-file local web UI for the session JSONL files
+under `~/.pi/agent/sessions/`. Install it from the repo (the `tools/` directory is
+not symlinked into `~/.pi/agent/`, so use `$REPO`):
 
 ```bash
-~/.pi/agent/skills/pi-sessions/scripts/install.sh          # ~/bin + service
-~/.pi/agent/skills/pi-sessions/scripts/install.sh --no-service
+$REPO/tools/pi-sessions/install.sh            # ~/bin + systemd user service
+$REPO/tools/pi-sessions/install.sh --no-service
 ```
 
 The repo stays the single source of truth — `~/bin/pi-sessions` is just a
 symlink, and the running service loads the script from this repo. Open
-<http://127.0.0.1:8787/>. See
-[skills/pi-sessions/SKILL.md](skills/pi-sessions/SKILL.md).
+<http://127.0.0.1:8787/>, run `/pi-sessions` in pi, or press `ctrl+shift+s`. See
+[extensions/pi-sessions.ts](extensions/pi-sessions.ts).
+
+> **Note:** `tools/` is deliberately not symlinked into `~/.pi/agent/` — pi only
+auto-loads `extensions/`, `skills/`, `prompts/`, and `themes/`. The `/pi-sessions`
+extension finds the app by relative path from its own location in this repo.
 
 If you have non-repo extensions (e.g., `omarchy-system-theme.ts`), move them to a separate directory and reference them in `settings.json`:
 

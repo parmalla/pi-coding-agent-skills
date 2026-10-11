@@ -26,9 +26,6 @@ pi-coding-agent-skills/
 │   └── python3            ← Same as python
 ├── skills/                 ← Skill directories
 │   ├── uv-python/          ← SKILL.md + reference docs (scripts, build)
-│   ├── pi-sessions/        ← Local web UI for session JSONL files
-│   │   ├── SKILL.md
-│   │   └── scripts/        ← pi-sessions.py + install.sh
 │   ├── pi-web-access/      ← pi-web-access extension setup (installer + templates)
 │   │   ├── SKILL.md
 │   │   ├── scripts/        ← install.sh, get-web-key.sh, web-keys-status.sh
@@ -38,8 +35,13 @@ pi-coding-agent-skills/
 │       ├── SKILL.md
 │       ├── scripts/        ← Bash scripts (discover-servers.sh, execute-code.sh)
 │       └── reference/       ← On-demand deep docs
+├── tools/                  ← Standalone user programs (not agent capabilities, not loaded by pi)
+│   └── pi-sessions/        ← Local session browser
+│       ├── pi-sessions.py  ← stdlib-only uv script (web UI)
+│       └── install.sh      ← Symlinks to ~/bin + systemd user service
 ├── extensions/             ← TypeScript extension files
 │   ├── answer.ts           ← Q&A extraction hook for assistant messages
+│   ├── pi-sessions.ts      ← /pi-sessions command + ctrl+shift+s: start service, open browser
 │   └── uv.ts               ← Bash tool wrapper: blocks forbidden Python commands, prepends shims to PATH
 └── lib/                    ← Shared modules imported by extensions (NOT loaded as extensions)
     └── uv-guard.ts         ← Single copy of the uv policy, shared by uv.ts and ssh-servers/ssh.ts
@@ -83,6 +85,14 @@ pi-coding-agent-skills/
 3. **Import paths:** extensions in this repo use a relative import (`../lib/uv-guard.ts`); external consumers use `~/.pi/agent/lib/uv-guard.ts`, which is a symlink to this repo's `lib/` (see README installation). Both resolve to the same file.
 4. **`lib/uv-guard.ts`** is the one shared module today: the uv policy (`checkUvCommand`, `uvCommandPrefix`, `interceptedCommandsPath`, `sshModeRequested`) used by `extensions/uv.ts` here and by `ssh.ts` in the separate `ssh-servers` repo (which replaces the bash tool over SSH). Do not re-implement these checks in either extension.
 
+### Tools (`tools/`)
+
+1. **A program the *user* runs belongs in `tools/`, not `skills/`.** Skills are model-invoked instructions; tools are standalone executables (web UIs, CLIs, installers) that the agent does not perform.
+2. **`tools/` is not symlinked into `~/.pi/agent/`** — pi does not auto-load it. Reference it by absolute path from the repo, or wire it up with a thin extension.
+3. **Wire-up, if any, goes in an extension.** `extensions/pi-sessions.ts` registers `/pi-sessions` and `ctrl+shift+s` to start the service and open the browser; all app logic stays in `tools/pi-sessions/pi-sessions.py`.
+4. **A tool must ship `install.sh`** (idempotent, symlinks into `~/bin`, optionally a systemd user unit). Scripts must be executable and stdlib-only where possible (see `tools/pi-sessions/pi-sessions.py`, a `uv` script with inline metadata).
+5. **Command naming:** pick a name that is unambiguous in the `/` menu. `/pi-sessions` mirrors the launcher, unit, and directory; never register `/sessions` (one character from the built-in `/session`).
+
 ## Important Constraints
 
 - **marimo-pair is a git submodule** (`https://github.com/marimo-team/marimo-pair.git`). Changes to it should be made upstream, not in this repo. After upstream changes, update with `git submodule update --remote skills/marimo-pair`.
@@ -106,13 +116,25 @@ pi-coding-agent-skills/
 3. Register commands and/or shortcuts inside the function
 4. Update the Extensions table in `README.md`
 
+## Adding a New Tool
+
+1. `mkdir tools/<tool-name>`
+2. Add the program (prefer `uv` scripts with inline metadata) and a `chmod +x` idempotent `install.sh`
+3. Optionally add a thin `extensions/<tool-name>.ts` to register a command or shortcut
+4. Update the Tools section in `README.md`
+
+## Current Tools Summary
+
+| Tool | Purpose | Key Details |
+|------|---------|-------------|
+| `pi-sessions` | Local web UI to browse/search/rename/trash session JSONL files | `pi-sessions.py` (stdlib-only uv script; reuses `pi --export` for transcripts; master-detail shell with session list + iframe); `install.sh` symlinks it to `~/bin/pi-sessions` and installs a systemd user service. `/pi-sessions` extension opens it |
+
 ## Current Skills Summary
 
 | Skill | Purpose | Key Details |
 |-------|---------|-------------|
 | `uv-python` | Use `uv` instead of pip/python/venv | SKILL.md (policy + blocked commands table + pointers to `uv --help`), reference docs (scripts.md, build.md) — pure markdown, no scripts |
 | `pi-web-access` | Reproducible multi-provider web-search setup | `scripts/install.sh` resolves the pi config dir and renders `assets/web-search.json.template` + copies `get-web-key.sh`/`web-keys-status.sh`; secrets live only in the generated `web-search-keys.env` |
-| `pi-sessions` | Local web UI to browse/search/rename/trash session JSONL files | `scripts/pi-sessions.py` (stdlib-only uv script; reuses `pi --export` for transcripts; master-detail shell with session list + iframe); `scripts/install.sh` symlinks it to `~/bin/pi-sessions` and installs a systemd user service |
 | `marimo-pair` | Pair-program with live marimo notebooks | Bash scripts for server discovery + code execution, reference docs for marimo internals — git submodule |
 
 ## Current Extensions Summary
@@ -121,6 +143,7 @@ pi-coding-agent-skills/
 |-----------|---------|-------------|
 | `answer.ts` | Extract questions from assistant messages into interactive Q&A | Uses `complete()` for LLM extraction, custom `QnAComponent` TUI, prefers OpenCode Go models |
 | `tokens-per-second.ts` | Display real-time token generation speed during streaming | Tracks `message_start`/`message_update`/`message_end` events, shows TPS in status bar, `/tps` command to toggle |
+| `pi-sessions.ts` | Open the local session browser | `/pi-sessions` command + `ctrl+shift+s`; starts `pi-sessions.service` (or spawns the app detached), opens <http://127.0.0.1:8787/>. User-facing only — no agent-facing tool. Command is `/pi-sessions`, never `/sessions`, to stay legible next to built-in `/session` |
 | `uv.ts` | Redirect Python tooling to uv equivalents | `createBashTool` with `commandPrefix` (PATH shims) + `spawnHook` (regex block), intercepts pip/pip3/poetry and python -m pip/venv/py_compile. Policy itself lives in `lib/uv-guard.ts` (shared with `ssh-servers/ssh.ts`); steps aside when pi runs with `--ssh`. |
 
 ## Testing
