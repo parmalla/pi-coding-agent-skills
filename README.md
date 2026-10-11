@@ -65,7 +65,22 @@ extensions/
 |-----------|-------------|
 | [answer](extensions/answer.ts) | Extract questions from assistant responses into an interactive Q&A — use `/answer` command or `Ctrl+.` shortcut |
 | [tokens-per-second](extensions/tokens-per-second.ts) | Display real-time token generation speed (TPS) during assistant streaming — use `/tps` command to toggle or show last stats |
-| [uv](extensions/uv.ts) | Redirect Python tooling to uv — blocks pip/poetry/venv and redirects python through `uv run` |
+| [uv](extensions/uv.ts) | Redirect Python tooling to uv — blocks pip/poetry/venv and redirects python through `uv run`. Policy lives in [lib/uv-guard.ts](lib/uv-guard.ts), shared with `ssh-servers/ssh.ts` |
+
+### Shared modules
+
+Code used by more than one extension goes in `lib/` — plain `.ts` modules with named
+exports, imported by extensions but never loaded by pi as extensions:
+
+```
+lib/
+└── uv-guard.ts           # uv policy: checkUvCommand, uvCommandPrefix, interceptedCommandsPath, sshModeRequested
+```
+
+`lib/uv-guard.ts` is the **only** copy of the uv policy. `extensions/uv.ts` imports it as
+`../lib/uv-guard.ts`; `ssh.ts` (in the separate `ssh-servers` repo) imports it as
+`~/.pi/agent/lib/uv-guard.ts`, which is a symlink back into this repo. Update it here once
+and both consumers pick up the change.
 
 ### Creating a New Extension
 
@@ -97,12 +112,16 @@ REPO=/path/to/pi-coding-agent-skills
 # Replace existing directories with symlinks
 rm -rf ~/.pi/agent/extensions    # back up any standalone extensions first!
 rm -rf ~/.pi/agent/skills
+rm -rf ~/.pi/agent/lib
 ln -s $REPO/extensions ~/.pi/agent/extensions
 ln -s $REPO/skills ~/.pi/agent/skills
+ln -s $REPO/lib ~/.pi/agent/lib
 ln -s $REPO/intercepted-commands ~/.pi/agent/intercepted-commands
 ```
 
 > **Note:** The `intercepted-commands` symlink is required by the `uv` extension, which resolves shim paths relative to `__dirname/../intercepted-commands`. Without it, the PATH-based interception won't work.
+
+> **Note:** `lib/` holds shared modules that are imported by extensions but are **not** extensions themselves — pi never loads it directly. `lib/uv-guard.ts` is the single copy of the uv policy, shared by `extensions/uv.ts` (via `../lib/uv-guard.ts`) and by `ssh.ts` in the separate `ssh-servers` repo (via `~/.pi/agent/lib/uv-guard.ts`). The symlink keeps both import paths pointing at this repo, so the policy is maintained in exactly one place.
 
 ### pi-web-access setup
 

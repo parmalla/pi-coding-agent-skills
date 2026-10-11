@@ -38,9 +38,11 @@ pi-coding-agent-skills/
 │       ├── SKILL.md
 │       ├── scripts/        ← Bash scripts (discover-servers.sh, execute-code.sh)
 │       └── reference/       ← On-demand deep docs
-└── extensions/             ← TypeScript extension files
-    ├── answer.ts           ← Q&A extraction hook for assistant messages
-    └── uv.ts               ← Bash tool wrapper: blocks forbidden Python commands, prepends shims to PATH
+├── extensions/             ← TypeScript extension files
+│   ├── answer.ts           ← Q&A extraction hook for assistant messages
+│   └── uv.ts               ← Bash tool wrapper: blocks forbidden Python commands, prepends shims to PATH
+└── lib/                    ← Shared modules imported by extensions (NOT loaded as extensions)
+    └── uv-guard.ts         ← Single copy of the uv policy, shared by uv.ts and ssh-servers/ssh.ts
 ```
 
 ## Key Conventions
@@ -73,6 +75,13 @@ pi-coding-agent-skills/
    ```
 5. Extensions register commands via `pi.registerCommand(name, { description, handler })` and shortcuts via `pi.registerShortcut(key, { description, handler })`.
 6. Extensions can use `ctx.ui.custom()` for interactive TUI and `ctx.ui.notify()` for toast messages.
+
+### Shared modules (`lib/`)
+
+1. **Code shared by more than one extension lives in `lib/`** as a plain `.ts` module with named exports. pi does not load `lib/` — it is imported, never auto-registered.
+2. **Never copy a shared module.** Duplicating a policy or helper across repos/directories is forbidden; import the single copy instead.
+3. **Import paths:** extensions in this repo use a relative import (`../lib/uv-guard.ts`); external consumers use `~/.pi/agent/lib/uv-guard.ts`, which is a symlink to this repo's `lib/` (see README installation). Both resolve to the same file.
+4. **`lib/uv-guard.ts`** is the one shared module today: the uv policy (`checkUvCommand`, `uvCommandPrefix`, `interceptedCommandsPath`, `sshModeRequested`) used by `extensions/uv.ts` here and by `ssh.ts` in the separate `ssh-servers` repo (which replaces the bash tool over SSH). Do not re-implement these checks in either extension.
 
 ## Important Constraints
 
@@ -112,7 +121,7 @@ pi-coding-agent-skills/
 |-----------|---------|-------------|
 | `answer.ts` | Extract questions from assistant messages into interactive Q&A | Uses `complete()` for LLM extraction, custom `QnAComponent` TUI, prefers OpenCode Go models |
 | `tokens-per-second.ts` | Display real-time token generation speed during streaming | Tracks `message_start`/`message_update`/`message_end` events, shows TPS in status bar, `/tps` command to toggle |
-| `uv.ts` | Redirect Python tooling to uv equivalents | `createBashTool` with `commandPrefix` (PATH shims) + `spawnHook` (regex block), intercepts pip/pip3/poetry and python -m pip/venv/py_compile |
+| `uv.ts` | Redirect Python tooling to uv equivalents | `createBashTool` with `commandPrefix` (PATH shims) + `spawnHook` (regex block), intercepts pip/pip3/poetry and python -m pip/venv/py_compile. Policy itself lives in `lib/uv-guard.ts` (shared with `ssh-servers/ssh.ts`); steps aside when pi runs with `--ssh`. |
 
 ## Testing
 
