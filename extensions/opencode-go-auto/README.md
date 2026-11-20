@@ -31,16 +31,21 @@ The virtual thinking level is a **budget dial**, not a reasoning budget:
 | `low` | `deepseek-v4.1-flash:low` | short answers, formatting, lookups |
 | `medium` | `deepseek-v4.1-flash:max` | the default for real coding work |
 | `high` | `claude-haiku-5-5:max`, or `mimo-v2.6-pro:high` above 100K tokens | hard bugs, deep reviews |
-| `max` | `gemini-4-argon:high` | explicit "money is no object" turns |
+| `max` | `kimi-k3.1-pro:max` | explicit "money is no object" turns |
 
 Automatic signals (strong prompt keywords, a stalled tool loop, a failed
 request) can raise a turn from `low`/`medium` to **`high` at most**. `max` is
-never reached automatically. Rate-limit/overload retries switch sideways to
-`mimo-v2.6-flash` (a different quota pool) instead of paying for a stronger
-model. Tool follow-ups and normal retries stay sticky on the model that handled
-the turn, preserving prompt caches and thinking signatures. Compaction
-summaries (`direct` requests) always go to flash. Router state lives on the
-session branch, resets on every user turn, and survives forks and compaction.
+never reached automatically. Rate-limit/overload errors never spend an
+escalation: the turn retries the same model three times, with a 1s/2s/4s
+backoff, and only then steps to another quota pool — `mimo-v2.6-pro` first for
+`high`/`max`, `mimo-v2.6-flash` for `low`/`medium` — announcing the downgrade,
+then sticks on that model for the rest of the turn. So a transient upstream 429
+(e.g. Vertex quota on the previous frontier model) no longer silently drops an
+explicit `max` turn to the cheapest model. Tool follow-ups and normal retries
+stay sticky on the model that handled the turn, preserving prompt caches and
+thinking signatures. Compaction summaries (`direct` requests) always go to
+flash. Router state lives on the session branch, resets on every user turn, and
+survives forks and compaction.
 
 ## The numbers
 
@@ -55,7 +60,7 @@ number for an agent: it is what actually runs out first.
 | `claude-haiku-5-5` | $0.10 / $0.50 (5x above 100K ctx) | $0.01 | $15 | 30 days |
 | `mimo-v2.6-pro` | $0.435 / $0.87 (flat to 1M) | $0.003625 | $15 | 0 days |
 | `mimo-v2.6-flash` | $0.14 / $0.28 | $0.0028 | $60 | 0 days |
-| `gemini-4-argon` | $2 / $10 (50% off until Nov 30) | $0.10 | $30 | 0 days |
+| `kimi-k3.1-pro` | $2 / $10 | $0.20 | $15 | 0 days |
 
 Independent-ish benchmark blend of the Go catalog ("the opencode go model
 league", 29 models ranked on benchmarks *and* cost, Oct 20, 2026). `cover` is
@@ -67,7 +72,31 @@ how many of the eight benchmarks the model has results for:
 | `claude-haiku-5-5` | 7/29 | — | — | 55.0 | 82.7 | 89.6 | **64.8** | 36.36 | $0.00078 | 5/8 |
 | `mimo-v2.6-pro` | 4/29 | 71.9 | 67.8 | 60.9 | 86.3 | — | — | 31.31 | $0.00092 | 5/8 |
 | `mimo-v2.6-flash` | 8/29 | 67.9 | 76.4 | 51.3 | 74.3 | — | — | 24.24 | $0.00040 | 5/8 |
-| `gemini-4-argon` | 20/29 | **77.9** | 57.7 | **61.8** | 79.7 | **96.4** | — | **57.58** | $0.02830 | 6/8 |
+| `gemini-4-argon` (former `max`) | 20/29 | **77.9** | 57.7 | **61.8** | 79.7 | **96.4** | — | **57.58** | $0.02830 | 6/8 |
+
+That league predates Kimi K3.1 Pro, Qwen4 Max and Hy4, so the frontier choice
+was re-decided on BenchmarkList model data (retrieved Nov 17, 2026). Same
+benchmark names, but again different harnesses — read rows, not cells:
+
+| Model | DeepSWE 1.1 | TB 4.0 | SciCode | GPQA-D | AA-LCR | AA Intelligence | $/M in–out | Go allowance |
+|---|---|---|---|---|---|---|---|---|
+| `kimi-k3.1-pro` | 75.5 | **65.7** | 60.8 | 94.2 | 86.3 | 46 | $2 / $10 | $15 |
+| `kimi-k3` | 69.0 | 21.5 | 59.5 | 92.9 | **88.7** | 57.1* | $3 / $15 | $15 |
+| `glm-5.3` | 69.0 | 41.9 | 59.0 | 91.7 | 79.7 | 45 | $1.4 / $4.4 | **$100** |
+| `grok-4.7` | 71.0 | 37.6 | 57.8 | — | — | 35 | $2 / $6 | $15 |
+| `qwen3.8-max` | 57.5 | 17.0 | 53.2 | 92.8 | 80.3 | 33.6 | $2 / $6 | $15 |
+| `qwen4-max` | — | — | — | — | — | 43 | $1.5 / $4.5 | $15 |
+| `gpt-6-luna` | 66.6 | 16.4 | 54.6 | 86.4 | 83.3 | 27.8 | $0.1 / $0.5 | $15 |
+| `mimo-v2.6-pro` | 71.9 | 34.9 | 60.9 | — | 86.3 | 29.9 | $0.435 / $0.87 | $15 |
+| `claude-haiku-5-5` | 51.6 | 39.2 | 55.0 | 84.5 | 82.7 | 36.2 | $0.1 / $0.5 | $15 |
+| `gemini-4-argon` | 77.9 | 57.4 | 61.8 | — | 79.7 | 50.4 | $2 / $10 | $30 |
+
+\*AA re-runs the Intelligence Index across versions, so Kimi K3's 57.1 is not
+comparable to K3.1 Pro's 46 (different index build and sampling date). TB 4.0
+is the column that separates the frontier candidates: K3.1 Pro is rank 3 of 41
+and the only Go model above 65, while Qwen3.8 Max, TB 2.1 specialists and the
+`luna` models collapse on it. Qwen4 Max has no independent coding results yet,
+only AA's Intelligence Index 43.
 
 **Caveats:** these scores come from different harnesses and reasoning efforts
 (DeepSeek's own card uses its Minimal harness at max effort, Vals/AA use their
@@ -94,9 +123,20 @@ Other signals used:
 - Claude Haiku 5.5 is the value escalation: SWE-bench Pro 64.8 and TB4 36.36 at
   ~$0.00078/request, but its price jumps 5x above 100K input tokens, hence the
   `HAIKU_TIER_BOUNDARY` switch to MiMo Pro for large contexts.
-- Gemini 4 Argon has the best hard-task scores in the catalog (TB4 57.58,
-  DeepSWE 77.9, SciCode 61.8, GPQA-D 96.4) but costs ~61x a flash request and
-  has a $30 monthly allowance. That is why it is `:max` only.
+- Kimi K3.1 Pro replaced Gemini 4 Argon as `:max` after Argon kept failing on
+  Go: Vertex `429 RESOURCE_EXHAUSTED` on ordinary turns and `400 Corrupted
+  thought signature` when its signed thinking blocks were replayed. K3.1 Pro is
+  served through the OpenAI-compatible (Moonshot) path with
+  `reasoning_content`, so it has neither failure mode. It keeps Argon's $2/$10
+  price, is rank 3 of 41 on TB 4.0 (65.7 vs Argon's 57.4) and rank 1 of 38 on
+  HLE w/ tools (70%), at DeepSWE 75.5 vs 77.9 and SciCode 60.8 vs 61.8. Costs:
+  the Go allowance drops from $30 to $15/month and AA measures it slower per
+  long task (~31 tok/s, 38.7 min per Intelligence Index task) than Flash —
+  acceptable for a tier that is only reached on explicit `:max`. A first
+  tool-using turn in pi took ~9 s, so ordinary requests are not slow.
+- The fallback if the $15 allowance is too tight is `glm-5.3`: $100/month, 7x
+  the headroom, at $1.4/$4.4, but TB 4.0 41.9 and DeepSWE 69 are a clear step
+  down. Qwen4 Max is newer but has no independent coding benchmarks yet.
 - codingplans.dev's Go measurements (20-28 calls per model) put flash at
   ~3.1 s/call and $0.0088 for 20 calls, versus 7.0 s/call and $0.0112 for
   MiMo Pro, 8.2 s/call and $0.365 for Grok 4.7.
@@ -137,6 +177,10 @@ Edit `index.ts`:
   degrades through `FALLBACK_CHAIN` if a catalog refresh removes a model.
 - `HARD_SIGNALS` — conservative prompt patterns that pre-emptively go to `high`.
 - `OVERLOAD` / `CONTEXT_ERROR` — retry classification.
+- `OVERLOAD_RETRIES` / `RATE_LIMIT_BACKOFF_MS` — same-model retries before a
+  rate-limited turn moves, and the wait before each one.
+- `OVERLOAD_LADDER` / `MAX_RATE_LIMIT_STEPS` — where a still-rate-limited turn
+  goes; the first rung stays in the capability class that was chosen.
 - `HAIKU_TIER_BOUNDARY` — the 100K token price cliff.
 - `AUTO_ESCALATE_ON_HARD_PROMPTS` — set `false` for strictly failure-driven
   escalation.
@@ -145,10 +189,12 @@ Edit `index.ts`:
 pricing page: allowances and peak/off-peak prices change more often than
 benchmarks.
 
-## Sources (retrieved Nov 11, 2026)
+## Sources (retrieved Nov 11, 2026; frontier re-check Nov 17, 2026)
 
-- Go pricing, allowances, privacy, model list — <https://opencode.ai/docs/console/go/>
+- Go pricing, allowances, privacy, model list — <https://opencode.ai/docs/console/go/>; per-model allowance and effort support — `https://opencode.ai/inference/go/v1/models`
 - Benchmark + cost league of the Go catalog (Oct 20) — <https://nahuelgenchi.com/software/opencode-go-model-league/>
+- Frontier benchmark rows — <https://benchmarklist.com/models/moonshotai-kimi-k3.1-pro/>, <https://benchmarklist.com/models/z-ai-glm-5.3/>, <https://benchmarklist.com/models/grok-4.7/>, <https://benchmarklist.com/models/qwen-qwen3.8-max/>, <https://benchmarklist.com/models/openai-gpt-6-luna/>, <https://benchmarklist.com/models/xiaomi-mimo-v2.6-pro/>, <https://benchmarklist.com/models/claude-haiku-5-5/>, <https://benchmarklist.com/models/google-gemini-4-argon/>
+- Artificial Analysis Intelligence Index and per-task cost/speed — <https://artificialanalysis.ai/models/kimi-k3-1-pro>, <https://artificialanalysis.ai/models/qwen4-max>
 - Per-call Go cost/latency measurements — <https://codingplans.dev/data/research/opencode-go/results.csv>
 - DeepSeek V4.1 Flash model card — <https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash>
 - DeepSeek V4.1 Flash 1017 refresh — <https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1017>

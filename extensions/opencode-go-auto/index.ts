@@ -12,10 +12,14 @@
  *   low    -> flash at low effort        (cheap/fast)
  *   medium -> flash at max effort        (default, cheap and good)
  *   high   -> Haiku 5.5 / MiMo V2.6 Pro  (hard debugging, hard reviews)
- *   max    -> Gemini 4 Argon            (frontier, ~60x flash; explicit only)
+ *   max    -> Kimi K3.1 Pro            (frontier, ~60x flash; explicit only)
  *
  * Automatic escalation never goes past `high`: it needs a strong prompt signal,
- * a stalled tool loop, or a failed request. Tool follow-ups and retries stay
+ * a stalled tool loop, or a failed request. Rate limits are infrastructure, not
+ * difficulty: they retry the same model three times (1s/2s/4s backoff) and only
+ * then step to another quota pool — `mimo-v2.6-pro` first for `high`/`max`,
+ * `mimo-v2.6-flash` for `low`/`medium` — never silently to the cheap fallback
+ * from an explicit high/max turn. Tool follow-ups and normal retries stay
  * sticky on the model that handled the turn so prompt caches and thinking
  * signatures stay valid. Compaction summaries and other `direct` requests go
  * to flash. Router state lives on the session branch and resets each user turn.
@@ -80,10 +84,10 @@ const CHOICES: Record<ChoiceId, Choice> = {
 		why: "flat 1M-context pricing, SciCode 60.9, TB4 31.31",
 	},
 	frontier: {
-		modelId: "gemini-4-argon",
-		thinkingLevel: "high",
+		modelId: "kimi-k3.1-pro",
+		thinkingLevel: "max",
 		price: "$2/$10",
-		why: "best hard-task scores: TB4 57.58, DeepSWE 77.9, GPQA 96.4; ~60x cost",
+		why: "TB4 65.7 (best on Go), DeepSWE 75.5, SciCode 60.8, GPQA 94.2; $15/mo allowance",
 	},
 	fallback: {
 		modelId: "mimo-v2.6-flash",
@@ -96,6 +100,22 @@ const CHOICES: Record<ChoiceId, Choice> = {
 /** Order used when a model disappears from a refreshed catalog. */
 const FALLBACK_CHAIN: ChoiceId[] = ["default", "fallback", "strongLong", "strong", "frontier"];
 
+/**
+ * Where a rate-limited turn goes once same-model retries are exhausted. The
+ * first rung stays in the capability class the user chose, so an explicit
+ * `high`/`max` turn is not silently downgraded to the cheap fallback.
+ */
+const OVERLOAD_LADDER: Record<ChoiceId, ChoiceId[]> = {
+	fast: ["fallback"],
+	default: ["fallback"],
+	strong: ["strongLong", "fallback"],
+	strongLong: ["fallback"],
+	frontier: ["strongLong", "fallback"],
+	fallback: [],
+};
+/** Rungs a turn may move down `OVERLOAD_LADDER` before it sticks for the turn. */
+const MAX_RATE_LIMIT_STEPS = 2;
+
 const HARD_SIGNALS: RegExp[] = [
 	/\b(architect(ure|ural)?|system design|design doc|redesign|cross[- ]cutting|refactor (across|the whole|entire))\b/i,
 	/\b(race condition|deadlock|concurrency|thread safety|memory leak|segfault|use[- ]after[- ]free|heisenbug|flaky (test|tests|build))\b/i,
@@ -106,11 +126,41 @@ const HARD_SIGNALS: RegExp[] = [
 
 const OVERLOAD = /\b(429|502|503|504|rate.?limit|quota|overload(ed)?|capacity|temporarily unavailable|timeout|timed out)\b/i;
 const CONTEXT_ERROR = /\b(context (length|window|overflow)|too many tokens|maximum context|prompt is too long)\b/i;
+/** Same-model retries before a rate-limited turn steps to another quota pool. */
+const OVERLOAD_RETRIES = 3;
+/**
+ * Exponential-ish backoff before each same-model retry. A Vertex/Anthropic 429
+ * is usually a short-window quota, so retrying instantly mostly burns attempts;
+ * the last value is reused for any retries beyond the array.
+ */
+const RATE_LIMIT_BACKOFF_MS = [1_000, 2_000, 4_000];
+
+function sleep(ms: number, signal?: AbortSignal): Promise<void> {
+	return new Promise((resolve, reject) => {
+		if (signal?.aborted) {
+			reject(signal.reason ?? new Error("aborted"));
+			return;
+		}
+		const onAbort = () => {
+			clearTimeout(timer);
+			reject(signal?.reason ?? new Error("aborted"));
+		};
+		const timer = setTimeout(() => {
+			signal?.removeEventListener("abort", onAbort);
+			resolve();
+		}, ms);
+		signal?.addEventListener("abort", onAbort, { once: true });
+	});
+}
 
 interface AutoState {
 	choice: ChoiceId;
 	/** Number of automatic upgrades already used on this user turn. */
 	escalations: number;
+	/** Same-model retries already spent on rate-limit errors this turn. */
+	rateLimitRetries?: number;
+	/** How many rungs down `OVERLOAD_LADDER` this turn has moved. */
+	rateLimitSteps?: number;
 }
 
 type AutoRequest = ModelRouteRequest<AutoState>;
@@ -252,7 +302,7 @@ export default function (pi: ExtensionAPI) {
 		// physical model's own limits.
 		contextWindow: 1_000_000,
 		maxTokens: 65_536,
-		route(request, ctx) {
+		async route(request, ctx) {
 			// Compaction summaries and other out-of-loop work: always the cheap model.
 			if (request.reason === "direct") return routeChoice(request, ctx, "default");
 
@@ -273,16 +323,49 @@ export default function (pi: ExtensionAPI) {
 
 			if (request.reason === "retry" && request.failed) {
 				const error = request.failed.message?.errorMessage ?? "";
-				// A quota/overload error is an infrastructure problem, not a hard task.
-				// Switch to a different cheap model and quota pool instead of paying up.
+				const escalations = state?.escalations ?? 0;
+
+				// A quota/overload error is an infrastructure problem, not a hard task:
+				// never spend an escalation on it. Upstream 429s are usually short-lived,
+				// so retry the same model first, keeping the prompt cache warm.
 				if (OVERLOAD.test(error)) {
-					return routeChoice(request, ctx, "fallback", { choice: "fallback", escalations: state?.escalations ?? 0 });
+					const current = state?.choice ?? choiceForTier(baseTier, tokens);
+					const retries = state?.rateLimitRetries ?? 0;
+					if (retries < OVERLOAD_RETRIES) {
+						await sleep(RATE_LIMIT_BACKOFF_MS[Math.min(retries, RATE_LIMIT_BACKOFF_MS.length - 1)], request.signal);
+						return routeChoice(request, ctx, current, {
+							choice: current,
+							escalations,
+							rateLimitRetries: retries + 1,
+							rateLimitSteps: state?.rateLimitSteps ?? 0,
+						});
+					}
+
+					// Still limited: step down the ladder for this tier. An explicit
+					// high/max turn lands on a strong model (MiMo V2.6 Pro), not on the
+					// cheap fallback, and the downgrade is announced.
+					const steps = state?.rateLimitSteps ?? 0;
+					const ladder = OVERLOAD_LADDER[current] ?? [];
+					const next = steps < MAX_RATE_LIMIT_STEPS && ladder.length > 0 ? ladder[Math.min(steps, ladder.length - 1)] : current;
+					if (next !== current) {
+						ctx.ui.notify(
+							`opencode-go/auto: ${CHOICES[current].modelId} rate-limited, switching to ${CHOICES[next].modelId}`,
+							"warning",
+						);
+					}
+					return routeChoice(request, ctx, next, {
+						choice: next,
+						escalations,
+						rateLimitRetries: 0,
+						rateLimitSteps: next === current ? steps : steps + 1,
+					});
 				}
-				if (error && !CONTEXT_ERROR.test(error) && (state?.escalations ?? 0) < 1) {
+
+				if (error && !CONTEXT_ERROR.test(error) && escalations < 1) {
 					const current = state?.choice ?? choiceForTier(baseTier, tokens);
 					const next = escalate(current, tokens);
 					if (next !== current) {
-						return routeChoice(request, ctx, next, { choice: next, escalations: (state?.escalations ?? 0) + 1 });
+						return routeChoice(request, ctx, next, { choice: next, escalations: escalations + 1 });
 					}
 				}
 			}
