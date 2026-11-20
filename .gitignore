@@ -20,7 +20,7 @@ web-search.json
 web-search.json.bak
 
 # Omarchy system-installed skills (symlinks to /usr/share/omarchy/)
-skills/omarchy
+skills/omarchy*
 skills/diagnose-crash
 
 # Local key files accidentally created inside the repo
