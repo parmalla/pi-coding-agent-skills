@@ -27,6 +27,7 @@ skills/
 |-------|-------------|
 | [uv-python](skills/uv-python/) | Use `uv` instead of pip/python/venv — run scripts with `uv run`, add deps with `uv add`, inline script metadata for standalone scripts |
 | [pi-web-access](skills/pi-web-access/) | Set up and key the pi-web-access extension — one-file provider credentials, free-tier key checklist, `web-search.json` template, and status helper |
+| [grill-me](skills/grill-me/) | User-invoked relentless interview (`/skill:grill-me`) that stress-tests a plan round by round; facts go to fresh-context codemode subagents, decisions go to the user |
 
 ### Creating a New Skill
 

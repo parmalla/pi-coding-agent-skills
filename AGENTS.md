@@ -134,6 +134,7 @@ pi-coding-agent-skills/
 | Skill | Purpose | Key Details |
 |-------|---------|-------------|
 | `uv-python` | Use `uv` instead of pip/python/venv | SKILL.md (policy + blocked commands table + pointers to `uv --help`), reference docs (scripts.md, build.md) — pure markdown, no scripts |
+| `grill-me` | Relentless interview to sharpen a plan, decision, or idea (`/skill:grill-me`, user-invoked) | Single SKILL.md, self-contained (no wrapper indirection): design tree worked in rounds on the **frontier**, numbered questions with recommended answers worded so "yes" accepts, facts dispatched to fresh-context codemode scripts, decisions put to the user, confirmation gate before acting. Ported from mattpocock/skills `grilling` + `grill-me` |
 | `pi-web-access` | Reproducible multi-provider web-search setup | `scripts/install.sh` resolves the pi config dir and renders `assets/web-search.json.template` + copies `get-web-key.sh`/`web-keys-status.sh`; secrets live only in the generated `web-search-keys.env` |
 | `marimo-pair` | Pair-program with live marimo notebooks | Bash scripts for server discovery + code execution, reference docs for marimo internals — git submodule |
 
