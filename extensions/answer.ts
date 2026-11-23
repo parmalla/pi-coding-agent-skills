@@ -70,16 +70,17 @@ Example output:
 }`;
 
 // OpenCode Go model IDs for question extraction, fastest+cheapest first.
-// Pricing per 1M tokens (input/output/cached-read), monthly limit:
-//   GLM-5.3-Flash  $0.15 / $0.50 / $0.016   ($60) - non-reasoning, fastest
-//   MiMo-V2.5      $0.14 / $0.28 / $0.0028  ($60) - reasoning model, needs
+// Pricing per 1M tokens (input/output/cached-read):
+//   DeepSeek-V4.1-Flash $0.15 / $0.60 / $0.003  - primary; 1M ctx, very cheap
+//     cache reads; reasoning-capable but thinkingLevel off keeps it fast
+//   GLM-5.3-Flash  $0.15 / $0.50 / $0.03  - non-reasoning, fastest
+//   MiMo-V2.5      $0.14 / $0.28 / $0.0028  - reasoning model, needs
 //     thinkingLevel off; gateway flakiness can trigger slow retry backoff
-//   LongCat-2.0    $0.30 / $1.20 / $0.006   ($60)
-//   DeepSeek-V4-Flash $0.30 / $1.20 / $0.006 (peak 2x) - slow at peak hours
+//   LongCat-2.5    $0.30 / $1.20 / $0.006
 // Extraction sends a large input with a tiny output, so input price dominates;
-// GLM-5.3-Flash is effectively the same cost as MiMo but faster and stable.
+// DeepSeek-V4.1-Flash and GLM-5.3-Flash cost the same on input.
 const OPENCODE_GO_PROVIDER = "opencode-go";
-const PREFERRED_MODEL_IDS = ["glm-5.3-flash", "mimo-v2.5", "longcat-2.0", "deepseek-v4-flash"];
+const PREFERRED_MODEL_IDS = ["deepseek-v4.1-flash", "glm-5.3-flash", "mimo-v2.5", "longcat-2.5"];
 
 /**
  * Build the candidate list for extraction: available OpenCode Go models in
