@@ -70,7 +70,7 @@ extensions/
 | [tokens-per-second](extensions/tokens-per-second.ts) | Display real-time token generation speed (TPS) during assistant streaming — use `/tps` command to toggle or show last stats |
 | [uv](extensions/uv.ts) | Redirect Python tooling to uv — blocks pip/poetry/venv and redirects python through `uv run`. Policy lives in [lib/uv-guard.ts](lib/uv-guard.ts), shared with `ssh-servers/ssh.ts` |
 | [pi-sessions](extensions/pi-sessions.ts) | Open the local session browser — the `/pi-sessions` command starts `pi-sessions.service` and opens <http://127.0.0.1:8787/>. App lives in [tools/pi-sessions/](tools/pi-sessions/) |
-| [opencode-go-auto](extensions/opencode-go-auto/) | Cost-aware virtual model `opencode-go/auto` — routes each request across DeepSeek V4.1 Flash (default), Claude Haiku 5.5 / MiMo V2.6 Pro (hard turns) and Gemini 4 Argon (`:max` only). Thinking level is a budget dial: `low`, `medium`, `high`, `max`. Use `/go-auto` for the tier table. Benchmarks and tuning knobs in its [README](extensions/opencode-go-auto/README.md) |
+| [opencode-go-auto](extensions/opencode-go-auto/) | Cost-aware virtual model `opencode-go/auto` — routes each request across DeepSeek V4.1 Flash (default, and `high` at 100K+ context), Claude Haiku 5.5 (`high` below 100K context), MiMo V2.6 Pro (429 fallback) and Kimi K3.1 Pro (`:max` only). Thinking level is a budget dial: `low`, `medium`, `high`, `max`. Use `/go-auto` for the tier table. Benchmarks and tuning knobs in its [README](extensions/opencode-go-auto/README.md) |
 
 ### Tools
 

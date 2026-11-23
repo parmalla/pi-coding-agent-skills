@@ -30,18 +30,23 @@ The virtual thinking level is a **budget dial**, not a reasoning budget:
 |---|---|---|
 | `low` | `deepseek-v4.1-flash:low` | short answers, formatting, lookups |
 | `medium` | `deepseek-v4.1-flash:max` | the default for real coding work |
-| `high` | `claude-haiku-5-5:max`, or `mimo-v2.6-pro:high` above 100K tokens | hard bugs, deep reviews |
+| `high` | `claude-haiku-5-5:max` below 100K context, `deepseek-v4.1-flash:max` at/above 100K | hard bugs, deep reviews |
 | `max` | `kimi-k3.1-pro:max` | explicit "money is no object" turns |
 
 Automatic signals (strong prompt keywords, a stalled tool loop, a failed
 request) can raise a turn from `low`/`medium` to **`high` at most**. `max` is
-never reached automatically. Rate-limit/overload errors never spend an
-escalation: the turn retries the same model three times, with a 1s/2s/4s
-backoff, and only then steps to another quota pool — `mimo-v2.6-pro` first for
-`high`/`max`, `mimo-v2.6-flash` for `low`/`medium` — announcing the downgrade,
-then sticks on that model for the rest of the turn. So a transient upstream 429
-(e.g. Vertex quota on the previous frontier model) no longer silently drops an
-explicit `max` turn to the cheapest model. Tool follow-ups and normal retries
+never reached automatically. `high` is Haiku 5.5 only while the context fits
+under 100K tokens; at 100K Haiku's input price jumps 5x, so the `strong` tier
+routes to `deepseek-v4.1-flash:max` instead of `mimo-v2.6-pro:high`. A `strong`
+turn that crosses the boundary mid-turn hands off on its next continuation or
+retry, pays the single prompt-cache miss, and stays on flash for the rest of
+the turn. Rate-limit/overload errors never spend an escalation: the turn
+retries the same model three times, with a 1s/2s/4s backoff, and only then
+steps to another quota pool — `mimo-v2.6-pro` first for `high`/`max`,
+`mimo-v2.6-flash` for `low`/`medium` — announcing the downgrade, then sticks on
+that model for the rest of the turn. So a transient upstream 429 (e.g. Vertex
+quota on the previous frontier model) no longer silently drops an explicit
+`max` turn to the cheapest model. Other tool follow-ups and normal retries
 stay sticky on the model that handled the turn, preserving prompt caches and
 thinking signatures. Compaction summaries (`direct` requests) always go to
 flash. Router state lives on the session branch, resets on every user turn, and
@@ -121,8 +126,11 @@ Other signals used:
   better: it is the long-context/hard-agentic alternative, and it is slower
   (55 tok/s vs 225 tok/s, ~7.0 s vs ~3.1 s per Go call).
 - Claude Haiku 5.5 is the value escalation: SWE-bench Pro 64.8 and TB4 36.36 at
-  ~$0.00078/request, but its price jumps 5x above 100K input tokens, hence the
-  `HAIKU_TIER_BOUNDARY` switch to MiMo Pro for large contexts.
+  ~$0.00078/request, but its input price jumps 5x at 100K tokens. Hence the
+  `HAIKU_TIER_BOUNDARY` switch: at/above 100K, `high` becomes
+  `deepseek-v4.1-flash:max` (which has a $100/month allowance) instead of Haiku
+  or MiMo Pro. `mimo-v2.6-pro` is kept only as the 429 fallback for
+  `strong`/`frontier`, where its flat 1M-context pricing still helps.
 - Kimi K3.1 Pro replaced Gemini 4 Argon as `:max` after Argon kept failing on
   Go: Vertex `429 RESOURCE_EXHAUSTED` on ordinary turns and `400 Corrupted
   thought signature` when its signed thinking blocks were replayed. K3.1 Pro is
@@ -181,7 +189,9 @@ Edit `index.ts`:
   rate-limited turn moves, and the wait before each one.
 - `OVERLOAD_LADDER` / `MAX_RATE_LIMIT_STEPS` — where a still-rate-limited turn
   goes; the first rung stays in the capability class that was chosen.
-- `HAIKU_TIER_BOUNDARY` — the 100K token price cliff.
+- `HAIKU_TIER_BOUNDARY` — the 100K token price cliff: at/above it the `strong`
+  tier resolves to `default` (flash at max effort), and a mid-turn `strong`
+  continuation/retry hands off to flash, accepting one prompt-cache miss.
 - `AUTO_ESCALATE_ON_HARD_PROMPTS` — set `false` for strictly failure-driven
   escalation.
 

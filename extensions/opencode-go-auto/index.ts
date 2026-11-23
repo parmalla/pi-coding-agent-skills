@@ -11,18 +11,21 @@
  * The virtual thinking level is the budget dial, not a reasoning budget:
  *   low    -> flash at low effort        (cheap/fast)
  *   medium -> flash at max effort        (default, cheap and good)
- *   high   -> Haiku 5.5 / MiMo V2.6 Pro  (hard debugging, hard reviews)
+ *   high   -> Haiku 5.5 below 100K ctx, else flash at max effort (hard bugs)
  *   max    -> Kimi K3.1 Pro            (frontier, ~60x flash; explicit only)
  *
  * Automatic escalation never goes past `high`: it needs a strong prompt signal,
  * a stalled tool loop, or a failed request. Rate limits are infrastructure, not
  * difficulty: they retry the same model three times (1s/2s/4s backoff) and only
- * then step to another quota pool — `mimo-v2.6-pro` first for `high`/`max`,
+ * then step to another quota pool — `mimo-v2.6-pro` first for `strong`/`max`,
  * `mimo-v2.6-flash` for `low`/`medium` — never silently to the cheap fallback
  * from an explicit high/max turn. Tool follow-ups and normal retries stay
  * sticky on the model that handled the turn so prompt caches and thinking
- * signatures stay valid. Compaction summaries and other `direct` requests go
- * to flash. Router state lives on the session branch and resets each user turn.
+ * signatures stay valid, except that a `strong` turn crossing 100K context
+ * hands off to flash at max effort (Haiku's input price jumps 5x there) and
+ * accepts the single prompt-cache miss. Compaction summaries and other `direct`
+ * requests go to flash. Router state lives on the session branch and resets
+ * each user turn.
  *
  * Contributor models (Muse Spark, Iceman) are deliberately excluded: their
  * discount is paid for by training on your prompts and code.
@@ -38,7 +41,7 @@ const VIRTUAL_ID = "auto";
 
 /** Only clear, expensive-looking work justifies a pre-emptive upgrade. */
 const AUTO_ESCALATE_ON_HARD_PROMPTS = true;
-/** Haiku 5.5's input price jumps 5x above 100K tokens; MiMo Pro stays flat. */
+/** Haiku 5.5's input price jumps 5x at 100K tokens; flash stays flat. */
 const HAIKU_TIER_BOUNDARY = 100_000;
 
 type ThinkingLevel = "low" | "medium" | "high" | "max";
@@ -81,7 +84,7 @@ const CHOICES: Record<ChoiceId, Choice> = {
 		modelId: "mimo-v2.6-pro",
 		thinkingLevel: "high",
 		price: "$0.435/$0.87",
-		why: "flat 1M-context pricing, SciCode 60.9, TB4 31.31",
+		why: "429 fallback for strong/frontier; 100K+ ctx goes to flash:max (flat 1M pricing)",
 	},
 	frontier: {
 		modelId: "kimi-k3.1-pro",
@@ -183,25 +186,51 @@ function lastUserText(messages: readonly Message[]): string {
 	return "";
 }
 
-/** Better than a character estimate when the branch has a completed response. */
-function contextTokens(messages: readonly Message[]): number {
-	for (let i = messages.length - 1; i >= 0; i--) {
-		const usage = (messages[i] as { role?: string; usage?: { input?: number; cacheRead?: number; cacheWrite?: number } }).usage;
-		if (messages[i].role === "assistant" && usage) {
-			return (usage.input ?? 0) + (usage.cacheRead ?? 0) + (usage.cacheWrite ?? 0);
-		}
-	}
+/** Characters of model-visible payload in one message, including tool calls. */
+function messageChars(message: Message): number {
+	const content = (message as { content?: unknown }).content;
 	let chars = 0;
-	for (const message of messages) {
-		const content = (message as { content?: unknown }).content;
-		if (typeof content === "string") chars += content.length;
-		else if (Array.isArray(content)) {
-			for (const block of content) {
-				if (block && typeof block === "object" && "text" in block) chars += String((block as { text: unknown }).text).length;
+	if (typeof content === "string") chars += content.length;
+	else if (Array.isArray(content)) {
+		for (const raw of content) {
+			if (!raw || typeof raw !== "object") continue;
+			const block = raw as { type?: string; text?: unknown; thinking?: unknown; name?: unknown; arguments?: unknown };
+			if (typeof block.text === "string") chars += block.text.length;
+			if (typeof block.thinking === "string") chars += block.thinking.length;
+			if (typeof block.name === "string") chars += block.name.length;
+			if (block.arguments !== undefined) {
+				try {
+					const serialized = JSON.stringify(block.arguments);
+					if (serialized) chars += serialized.length;
+				} catch {
+					// Circular arguments: the content estimate is still useful.
+				}
 			}
+			// Image blocks are mostly base64 payload; budget them as ~1K tokens.
+			if (block.type === "image") chars += 4_000;
 		}
 	}
-	return Math.round(chars / 4);
+	return chars;
+}
+
+/**
+ * Usage from the latest completed response already covers the whole prompt plus
+ * that response, so estimate only the messages appended after it (tool results,
+ * serialized tool calls, user blocks). That makes a tool loop crossing 100K
+ * visible on the very next request instead of one response later.
+ */
+function contextTokens(messages: readonly Message[]): number {
+	let appendedChars = 0;
+	for (let i = messages.length - 1; i >= 0; i--) {
+		const message = messages[i];
+		const usage = (message as { usage?: { input?: number; cacheRead?: number; cacheWrite?: number; output?: number } }).usage;
+		if (message.role === "assistant" && usage) {
+			const used = (usage.input ?? 0) + (usage.cacheRead ?? 0) + (usage.cacheWrite ?? 0) + (usage.output ?? 0);
+			return used + Math.round(appendedChars / 4);
+		}
+		appendedChars += messageChars(message);
+	}
+	return Math.round(appendedChars / 4);
 }
 
 /** A turn is stalled when the same tool call repeats or tools keep erroring. */
@@ -249,8 +278,10 @@ function choiceForTier(tier: Tier, tokens: number): ChoiceId {
 	switch (tier) {
 		case "fast":
 			return "fast";
+		// At the 100K boundary Haiku's input price jumps 5x, so the strong tier
+		// routes to the flat-priced flash at max effort instead.
 		case "strong":
-			return tokens > HAIKU_TIER_BOUNDARY ? "strongLong" : "strong";
+			return tokens >= HAIKU_TIER_BOUNDARY ? "default" : "strong";
 		case "frontier":
 			return "frontier";
 		default:
@@ -265,10 +296,22 @@ function escalate(choice: ChoiceId, tokens: number): ChoiceId {
 			return "default";
 		case "default":
 		case "fallback":
+			// At or above the boundary this resolves to `default` again: the strong
+			// tier is flash there, so there is nothing left to upgrade to.
 			return choiceForTier("strong", tokens);
 		default:
 			return choice; // strong/strongLong/frontier: stay put
 	}
+}
+
+/**
+ * Landing on the cheap `default` from `default`/`fallback` is not an upgrade:
+ * at the 100K boundary `strong` resolves to `default`, so such a turn must not
+ * spend its one automatic escalation to stay on the same cheap model.
+ */
+function spendsEscalation(from: ChoiceId, to: ChoiceId): boolean {
+	if (from === to) return false;
+	return !(to === "default" && (from === "default" || from === "fallback"));
 }
 
 function choiceFromModelId(modelId: string | undefined): ChoiceId | undefined {
@@ -365,7 +408,10 @@ export default function (pi: ExtensionAPI) {
 					const current = state?.choice ?? choiceForTier(baseTier, tokens);
 					const next = escalate(current, tokens);
 					if (next !== current) {
-						return routeChoice(request, ctx, next, { choice: next, escalations: escalations + 1 });
+						return routeChoice(request, ctx, next, {
+							choice: next,
+							escalations: spendsEscalation(current, next) ? escalations + 1 : escalations,
+						});
 					}
 				}
 			}
@@ -376,7 +422,26 @@ export default function (pi: ExtensionAPI) {
 				const current = state?.choice ?? choiceForTier(baseTier, tokens);
 				const next = escalate(current, tokens);
 				if (next !== current) {
-					return routeChoice(request, ctx, next, { choice: next, escalations: (state?.escalations ?? 0) + 1 });
+					const escalations = state?.escalations ?? 0;
+					return routeChoice(request, ctx, next, {
+						choice: next,
+						escalations: spendsEscalation(current, next) ? escalations + 1 : escalations,
+					});
+				}
+			}
+
+			// 100K is Haiku's price cliff: its input price jumps 5x there. Do not stay
+			// sticky on it mid-turn — hand the turn to flash at max effort instead and
+			// accept the single prompt-cache miss. The handoff is recorded in state,
+			// so it happens once, and the overload retries above still win.
+			if (request.reason === "continuation" || request.reason === "retry") {
+				const active = state?.choice ?? choiceFromModelId(request.previous?.model?.id);
+				if (active === "strong" && tokens >= HAIKU_TIER_BOUNDARY) {
+					ctx.ui.notify(
+						`opencode-go/auto: 100K context, switching ${CHOICES.strong.modelId} -> ${CHOICES.default.modelId}:${CHOICES.default.thinkingLevel}`,
+						"info",
+					);
+					return routeChoice(request, ctx, "default", { choice: "default", escalations: state?.escalations ?? 0 });
 				}
 			}
 
@@ -392,10 +457,11 @@ export default function (pi: ExtensionAPI) {
 	});
 
 	pi.registerCommand("go-auto", {
-		description: "Show opencode-go/auto tiers, costs and the last routing decision",
+		description: "Show opencode-go/auto tiers, costs, the last routing decision and the 100K context switch",
 		handler: async (_args, ctx) => {
 			const lines = [
-				`${PROVIDER}/${VIRTUAL_ID}: low=fast flash, medium=default flash, high=strong, max=frontier`,
+				`${PROVIDER}/${VIRTUAL_ID}: low=fast flash, medium=default flash, high=strong below 100K ctx, max=frontier`,
+				`  >=100K ctx on high -> default ${CHOICES.default.modelId}:${CHOICES.default.thinkingLevel} (Haiku input price 5x above 100K)`,
 				...Object.entries(CHOICES).map(([id, choice]) => `  ${id.padEnd(11)} ${choice.modelId.padEnd(22)} ${choice.price.padEnd(15)} ${choice.why}`),
 				`Last: ${lastDecision}`,
 			];
