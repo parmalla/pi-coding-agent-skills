@@ -27,7 +27,31 @@ skills/
 |-------|-------------|
 | [uv-python](skills/uv-python/) | Use `uv` instead of pip/python/venv — run scripts with `uv run`, add deps with `uv add`, inline script metadata for standalone scripts |
 | [pi-web-access](skills/pi-web-access/) | Set up and key the pi-web-access extension — one-file provider credentials, free-tier key checklist, `web-search.json` template, and status helper |
-| [grill-me](skills/grill-me/) | User-invoked relentless interview (`/skill:grill-me`) that stress-tests a plan round by round; facts go to fresh-context codemode subagents, decisions go to the user |
+
+### Repo-Scoped Opt-In Skills (`mattpocock-skills/`)
+
+[mattpocock-skills/](mattpocock-skills/) holds the pi port of [mattpocock/skills](https://github.com/mattpocock/skills) (39 skills across `engineering/`, `productivity/`, `in-progress/`, and `misc/`, including `grill-me` and `grill-with-docs`). It lives outside `skills/` so it is **not loaded globally** via `~/.pi/agent/skills`. Enable the full suite, a bucket, or individual skills in a repository's `.pi/settings.json`:
+
+```json
+{
+  "packages": [
+    "~/Work/pi-coding-agent-skills/mattpocock-skills"
+  ]
+}
+```
+
+Or pick individual skills:
+
+```json
+{
+  "skills": [
+    "~/Work/pi-coding-agent-skills/mattpocock-skills/skills/productivity/grill-me",
+    "~/Work/pi-coding-agent-skills/mattpocock-skills/skills/engineering/grill-with-docs"
+  ]
+}
+```
+
+See [mattpocock-skills/README.md](mattpocock-skills/README.md) for the full bucket listing and pi adaptations.
 
 ### Creating a New Skill
 

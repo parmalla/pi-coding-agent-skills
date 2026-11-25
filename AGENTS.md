@@ -24,7 +24,7 @@ pi-coding-agent-skills/
 │   ├── poetry             ← Blocks poetry, suggests uv init/add/sync/run
 │   ├── python             ← Blocks -m pip/venv/py_compile, redirects through uv run
 │   └── python3            ← Same as python
-├── skills/                 ← Skill directories
+├── skills/                 ← Global skill directories (symlinked to ~/.pi/agent/skills)
 │   ├── uv-python/          ← SKILL.md + reference docs (scripts, build)
 │   ├── pi-web-access/      ← pi-web-access extension setup (installer + templates)
 │   │   ├── SKILL.md
@@ -35,6 +35,10 @@ pi-coding-agent-skills/
 │       ├── SKILL.md
 │       ├── scripts/        ← Bash scripts (discover-servers.sh, execute-code.sh)
 │       └── reference/       ← On-demand deep docs
+├── mattpocock-skills/      ← Repo-scoped opt-in pi port of mattpocock/skills (NOT loaded globally)
+│   ├── package.json        ← Pi package manifest (default loads engineering + productivity)
+│   ├── README.md           ← Per-repo .pi/settings.json instructions
+│   └── skills/             ← engineering/ (20), productivity/ (7), in-progress/ (8), misc/ (4)
 ├── tools/                  ← Standalone user programs (not agent capabilities, not loaded by pi)
 │   └── pi-sessions/        ← Local session browser
 │       ├── pi-sessions.py  ← stdlib-only uv script (web UI)
@@ -134,9 +138,9 @@ pi-coding-agent-skills/
 | Skill | Purpose | Key Details |
 |-------|---------|-------------|
 | `uv-python` | Use `uv` instead of pip/python/venv | SKILL.md (policy + blocked commands table + pointers to `uv --help`), reference docs (scripts.md, build.md) — pure markdown, no scripts |
-| `grill-me` | Relentless interview to sharpen a plan, decision, or idea (`/skill:grill-me`, user-invoked) | Single SKILL.md, self-contained (no wrapper indirection): design tree worked in rounds on the **frontier**, numbered questions with recommended answers worded so "yes" accepts, facts dispatched to fresh-context codemode scripts, decisions put to the user, confirmation gate before acting. Ported from mattpocock/skills `grilling` + `grill-me` |
 | `pi-web-access` | Reproducible multi-provider web-search setup | `scripts/install.sh` resolves the pi config dir and renders `assets/web-search.json.template` + copies `get-web-key.sh`/`web-keys-status.sh`; secrets live only in the generated `web-search-keys.env` |
 | `marimo-pair` | Pair-program with live marimo notebooks | Bash scripts for server discovery + code execution, reference docs for marimo internals — git submodule |
+| `mattpocock-skills/*` (opt-in, not global) | Pi port of `mattpocock/skills` (39 skills across `engineering/`, `productivity/`, `in-progress/`, `misc/`) | Lives in `mattpocock-skills/` (outside `skills/`) so it is never auto-loaded globally; enabled per repo via `.pi/settings.json`. Inlines wrapper primitives (`grill-me`, `grill-with-docs`), replaces `Call the Skill tool` with relative `read` links, uses `/skill:<name>` and `codemode` / `pi --no-session -p` subagents |
 
 ## Current Extensions Summary
 
