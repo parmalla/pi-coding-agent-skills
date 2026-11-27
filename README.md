@@ -30,7 +30,7 @@ skills/
 
 ### Repo-Scoped Opt-In Skills (`mattpocock-skills/`)
 
-[mattpocock-skills/](mattpocock-skills/) holds the pi port of [mattpocock/skills](https://github.com/mattpocock/skills) (39 skills across `engineering/`, `productivity/`, `in-progress/`, and `misc/`, including `grill-me` and `grill-with-docs`). It lives outside `skills/` so it is **not loaded globally** via `~/.pi/agent/skills`. Enable the full suite, a bucket, or individual skills in a repository's `.pi/settings.json`:
+[mattpocock-skills/](mattpocock-skills/) holds the pi port of [mattpocock/skills](https://github.com/mattpocock/skills) (39 skills across `engineering/`, `productivity/`, `in-progress/`, and `misc/`, including `grill-me` and `grill-with-docs`). It lives outside `skills/` so it is **not loaded by directory symlink**; enable the full suite, a bucket, or individual skills in a repository's `.pi/settings.json` — or globally, by putting the same `packages` entry in `~/.pi/agent/settings.json` (standard suite costs ~1.1k tokens per session):
 
 ```json
 {
