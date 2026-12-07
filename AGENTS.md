@@ -24,14 +24,14 @@ pi-coding-agent-skills/
 │   ├── poetry             ← Blocks poetry, suggests uv init/add/sync/run
 │   ├── python             ← Blocks -m pip/venv/py_compile, redirects through uv run
 │   └── python3            ← Same as python
-├── skills/                 ← Global skill directories (symlinked to ~/.pi/agent/skills)
-│   ├── uv-python/          ← SKILL.md + reference docs (scripts, build)
-│   ├── pi-web-access/      ← pi-web-access extension setup (installer + templates)
+├── skills/                 ← Skill directories (linked individually into ~/.pi/agent/skills)
+│   ├── uv-python/          ← SKILL.md + reference docs (scripts, build) — linked globally
+│   ├── pi-web-access/      ← pi-web-access extension setup (installer + templates) — linked globally
 │   │   ├── SKILL.md
 │   │   ├── scripts/        ← install.sh, get-web-key.sh, web-keys-status.sh
 │   │   ├── assets/         ← web-search.json + web-search-keys.env templates
 │   │   └── reference/      ← Provider matrix + signup links
-│   └── marimo-pair/        ← Git submodule — DO NOT edit in-tree directly
+│   └── marimo-pair/        ← Git submodule — opt-in, NOT linked globally; DO NOT edit in-tree directly
 │       ├── SKILL.md
 │       ├── scripts/        ← Bash scripts (discover-servers.sh, execute-code.sh)
 │       └── reference/       ← On-demand deep docs
@@ -139,7 +139,8 @@ pi-coding-agent-skills/
 |-------|---------|-------------|
 | `uv-python` | Use `uv` instead of pip/python/venv | SKILL.md (policy + blocked commands table + pointers to `uv --help`), reference docs (scripts.md, build.md) — pure markdown, no scripts |
 | `pi-web-access` | Reproducible multi-provider web-search setup | `scripts/install.sh` resolves the pi config dir and renders `assets/web-search.json.template` + copies `get-web-key.sh`/`web-keys-status.sh`; secrets live only in the generated `web-search-keys.env` |
-| `marimo-pair` | Pair-program with live marimo notebooks | Bash scripts for server discovery + code execution, reference docs for marimo internals — git submodule |
+| `socratic-tutor` | Socratic teaching / quizzing to mastery (pi port of `janestreet/agent_skills`) | Pure markdown, no scripts. State file `~/.pi/agent/tutor/<topic>.md` is the source of truth (survives `/compact`, `/new`); exercises are graded by running them (`uv run`, `bash`, `codemode`), never by the user's description |
+| `marimo-pair` | Pair-program with live marimo notebooks (opt-in — not linked globally) | Bash scripts for server discovery + code execution, reference docs for marimo internals — git submodule; enable per repo via `.pi/settings.json` |
 | `mattpocock-skills/*` (opt-in) | Pi port of `mattpocock/skills` (39 skills across `engineering/`, `productivity/`, `in-progress/`, `misc/`) | Lives in `mattpocock-skills/` (outside `skills/`) so it is never auto-loaded by directory symlink; enabled per repo via `.pi/settings.json` or, on this machine, globally via a `packages` entry in `~/.pi/agent/settings.json` (engineering + productivity = 11 advertised skills, ~1.1k tokens). Inlines wrapper primitives (`grill-me`, `grill-with-docs`), replaces `Call the Skill tool` with relative `read` links, uses `/skill:<name>` and `codemode` / `pi --no-session -p` subagents |
 
 ## Current Extensions Summary

@@ -27,6 +27,23 @@ skills/
 |-------|-------------|
 | [uv-python](skills/uv-python/) | Use `uv` instead of pip/python/venv — run scripts with `uv run`, add deps with `uv add`, inline script metadata for standalone scripts |
 | [pi-web-access](skills/pi-web-access/) | Set up and key the pi-web-access extension — one-file provider credentials, free-tier key checklist, `web-search.json` template, and status helper |
+| [socratic-tutor](skills/socratic-tutor/) | Teach, quiz, and drill the user to mastery with the Socratic method — diagnostic placement, skill map (levels 0-5), one question at a time, exercises checked by running them, spaced review, and durable state in `~/.pi/agent/tutor/` |
+
+### Opt-In Skills
+
+Some skills in `skills/` are **not** linked globally — link only the ones you want available in every session.
+
+[marimo-pair](skills/marimo-pair/) pairs with a live marimo notebook (server discovery, code execution, marimo internals reference). It is a git submodule and is enabled per repo rather than globally. To use it in a specific repository, add it to that repo's `.pi/settings.json`:
+
+```json
+{
+  "skills": [
+    "/path/to/pi-coding-agent-skills/skills/marimo-pair"
+  ]
+}
+```
+
+Or symlink it into that repo's own `.pi/skills/` directory.
 
 ### Repo-Scoped Opt-In Skills (`mattpocock-skills/`)
 
@@ -161,13 +178,19 @@ REPO=/path/to/pi-coding-agent-skills
 
 # Replace existing directories with symlinks
 rm -rf ~/.pi/agent/extensions    # back up any standalone extensions first!
-rm -rf ~/.pi/agent/skills
 rm -rf ~/.pi/agent/lib
 ln -s $REPO/extensions ~/.pi/agent/extensions
-ln -s $REPO/skills ~/.pi/agent/skills
 ln -s $REPO/lib ~/.pi/agent/lib
 ln -s $REPO/intercepted-commands ~/.pi/agent/intercepted-commands
+
+# Skills are linked individually so opt-in skills (marimo-pair) stay opt-in
+mkdir -p ~/.pi/agent/skills
+ln -sfn $REPO/skills/uv-python ~/.pi/agent/skills/uv-python
+ln -sfn $REPO/skills/pi-web-access ~/.pi/agent/skills/pi-web-access
+ln -sfn $REPO/skills/socratic-tutor ~/.pi/agent/skills/socratic-tutor
 ```
+
+> **Note:** `~/.pi/agent/skills/` is populated with one symlink per skill rather than a single symlink to `$REPO/skills`, so opt-in skills like `marimo-pair` are not auto-loaded everywhere (see [Opt-In Skills](#opt-in-skills)).
 
 > **Note:** The `intercepted-commands` symlink is required by the `uv` extension, which resolves shim paths relative to `__dirname/../intercepted-commands`. Without it, the PATH-based interception won't work.
 
