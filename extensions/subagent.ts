@@ -22,15 +22,7 @@ import {
 	truncateHead,
 } from "@earendil-works/pi-coding-agent";
 import { homedir } from "node:os";
-import {
-	Container,
-	Markdown,
-	Spacer,
-	Text,
-	truncateToWidth,
-	visibleWidth,
-	wrapTextWithAnsi,
-} from "@earendil-works/pi-tui";
+import { Container, Markdown, Spacer, Text, truncateToWidth, visibleWidth, wrapTextWithAnsi } from "@earendil-works/pi-tui";
 import { Type } from "typebox";
 
 // Default model for subagents, regardless of the parent session's model.
@@ -54,7 +46,7 @@ interface SubagentDetails {
 }
 
 function sanitize(text: string): string {
-	return text.replace(/\x1b\[[0-9;]*m|[\x00-\x08\x0b-\x1f\x7f-\x9f]/g, "");
+	return text.replace(/\t/g, "  ").replace(/\x1b\[[0-9;]*m|[\x00-\x08\x0b-\x1f\x7f-\x9f]/g, "");
 }
 
 const THINKING_LEVELS = ["off", "minimal", "low", "medium", "high", "xhigh", "max"] as const;
@@ -179,8 +171,11 @@ function formatCodemodeSummary(code: string): string {
 		.split("\n")
 		.map((l) => sanitize(l).trim())
 		.filter((l) => l && l !== "return");
-	const first = codeLines[0] ?? "script";
-	return `codemode: ${codeLines.length > 1 ? `${first} …` : first}`;
+	// sanitize() already replaced tabs with spaces; collapse runs for a clean one-liner.
+	const clean = codeLines.map((l) => l.replace(/ {2,}/g, " ")).filter((l) => l !== "return");
+	if (clean.length === 0) return "codemode: script";
+	const first = clean[0] ?? "script";
+	return `codemode: ${clean.length > 1 ? `${first} …` : first}`;
 }
 
 function formatToolCall(name: string, args: Record<string, unknown> | undefined): string {
@@ -202,6 +197,7 @@ function formatToolCall(name: string, args: Record<string, unknown> | undefined)
 // Render-time normalization so older persisted sessions (stored before formatting
 // changes) also display cleanly.
 function normalizeToolLine(line: string): string {
+	if (typeof line !== "string") return "";
 	if (!line.startsWith("codemode {")) return line;
 	try {
 		const parsed = JSON.parse(line.slice("codemode ".length));
@@ -222,65 +218,118 @@ function normalizeToolLine(line: string): string {
 	return line;
 }
 
-function sliceVisible(s: string, maxCols: number): string {
-	let out = "";
+const graphemeSegmenter = new Intl.Segmenter(undefined, { granularity: "grapheme" });
+
+// Slice whole grapheme clusters by display width; `end` is a UTF-16 offset in `s`.
+function graphemeSlice(s: string, maxCols: number): { text: string; end: number; fits: boolean } {
+	if (maxCols <= 0) return { text: "", end: 0, fits: visibleWidth(s) === 0 };
 	let cols = 0;
-	for (const ch of s) {
-		const w = visibleWidth(ch);
-		if (cols + w > maxCols) break;
-		out += ch;
+	let end = 0;
+	for (const { segment, index } of graphemeSegmenter.segment(s)) {
+		const w = visibleWidth(segment);
+		if (cols + w > maxCols) return { text: s.slice(0, end), end, fits: false };
 		cols += w;
+		end = index + segment.length;
 	}
-	return out;
+	return { text: s, end: s.length, fits: true };
+}
+
+function sliceTailVisible(s: string, maxCols: number): string {
+	const segs = Array.from(graphemeSegmenter.segment(s), (x) => x.segment);
+	let cols = 0;
+	let start = segs.length;
+	for (let i = segs.length - 1; i >= 0; i--) {
+		const w = visibleWidth(segs[i]);
+		if (cols + w > maxCols) break;
+		cols += w;
+		start = i;
+	}
+	return segs.slice(start).join("");
 }
 
 function shortenHome(s: string): string {
 	const home = homedir();
-	return home ? s.split(`${home}/`).join("~/") : s;
+	if (!home) return s;
+	const esc = home.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+	return s.replace(new RegExp(`(^|[\\s"'=(])${esc}(?=/)`, "g"), "$1~");
 }
 
-// Stage E: collapse deep path middles only when a line already overflowed width.
-function collapseMiddlePaths(s: string): string {
-	return s
-		.split(/(\s+)/)
-		.map((tok) => {
-			if (!/^(?:~\/|\/)[\w./-]+$/.test(tok)) return tok;
-			const isHome = tok.startsWith("~/");
-			const parts = (isHome ? tok.slice(2) : tok.slice(1)).split("/");
-			if (parts.length < 4 || visibleWidth(tok) <= 34) return tok;
-			return `${isHome ? "~/" : "/"}…/${parts.slice(-2).join("/")}`;
-		})
-		.join("");
+// Stage E: collapse deep path middles (works inside quotes and --flag= prefixes).
+function collapseMiddlePaths(s: string, widthBudget: number): string {
+	const maxTok = Math.min(34, widthBudget);
+	return s.replace(/(?:~\/|\/)[\p{L}\p{N}_.-]+(?:\/[\p{L}\p{N}_.-]+){3,}/gu, (path) => {
+		if (visibleWidth(path) <= maxTok) return path;
+		const isHome = path.startsWith("~/");
+		const parts = (isHome ? path.slice(2) : path.slice(1)).split("/");
+		return `${isHome ? "~/" : "/"}…/${parts.slice(-2).join("/")}`;
+	});
 }
 
-function cutClean(s: string, budget: number): string {
-	if (visibleWidth(s) <= budget) return s;
-	let cut = sliceVisible(s, budget);
-	let lastSep = -1;
-	for (let i = 0; i < cut.length; i++) {
-		if (cut[i] === " " || cut[i] === "|" || cut[i] === ";") lastSep = i;
+// Cut a plain single-line string to <= budget cols, preferring a space boundary
+// that fills a reasonable fraction of the budget, never returning "" unless budget is 0.
+function cutHeadClean(s: string, budget: number): { text: string; nextStart: number } {
+	if (budget <= 0) return { text: "", nextStart: 0 };
+	const g = graphemeSlice(s, budget);
+	if (g.fits) return { text: g.text, nextStart: s.length };
+
+	let sepIdx = -1;
+	for (let i = g.text.length - 1; i >= 0; i--) {
+		if (g.text[i] === " ") {
+			sepIdx = i;
+			break;
+		}
 	}
-	if (lastSep > budget * 0.2) cut = cut.slice(0, lastSep);
-	cut = cut.replace(/[\\|;\s]+$/g, "");
-	// Avoid leaving short unclosed quoted args dangling.
-	if ((cut.match(/"/g)?.length ?? 0) % 2 === 1) {
+	if (sepIdx > 0 && visibleWidth(g.text.slice(0, sepIdx)) >= budget * 0.45) {
+		let next = sepIdx;
+		while (next < s.length && s[next] === " ") next++;
+		return { text: s.slice(0, sepIdx), nextStart: next };
+	}
+	// Long unbroken token: slice at exact grapheme boundary so row budget is fully used.
+	return { text: g.text, nextStart: g.end };
+}
+
+function cleanCutTail(s: string, budget: number): string {
+	if (budget <= 0) return "";
+	if (visibleWidth(s) <= budget) return s;
+	let cut = sliceHardGrapheme(s, budget).replace(/[\\|;]+$/g, "").trimEnd();
+	// Drop short unclosed trailing quotes (never drop the whole string).
+	const quotes = (cut.match(/(?<!\\)"/g) ?? []).length;
+	if (quotes % 2 === 1) {
 		const qpos = cut.lastIndexOf('"');
-		if (qpos >= 0 && cut.length - qpos <= 34) {
-			const sp = cut.lastIndexOf(" ", qpos);
-			cut = cut.slice(0, sp > 0 ? sp : qpos).replace(/[\\|;\s]+$/g, "");
+		const sp = cut.lastIndexOf(" ", qpos);
+		if (qpos >= 0 && cut.length - qpos <= 30) {
+			const candidate = cut.slice(0, sp >= 0 ? sp : qpos).replace(/[\\|;\s]+$/g, "");
+			if (visibleWidth(candidate) >= Math.max(3, budget * 0.3)) cut = candidate;
 		}
 	}
 	return cut;
 }
 
-function tailFor(s: string): string {
-	const parts = s.split(/\s*\|\s*/);
-	if (parts.length > 1) {
-		const last = parts[parts.length - 1].trim();
-		if (last && visibleWidth(last) <= 26) return `| ${last}`;
+function sliceHardGrapheme(s: string, maxCols: number): string {
+	return graphemeSlice(s, maxCols).text;
+}
+
+function tailFor(fullSource: string, remainder: string): string {
+	// Shell pipeline stages separated by " | " (skip || and tiny fragments).
+	const pipes = fullSource.split(/\s\|\s/);
+	if (pipes.length > 1) {
+		for (let i = pipes.length - 1; i >= 1; i--) {
+			const stage = pipes[i].replace(/\|+/g, "").trim();
+			if (stage && visibleWidth(stage) <= 24) return `| ${stage}`;
+		}
 	}
-	const m = s.match(/([^\s"']*?\.[A-Za-z]{1,4})["')]*$/);
-	return m ? m[1] : "";
+	// Trailing file path / basename (handles JSON "path":".../x.ts"} endings, skips bare domains).
+	const unbracketed = fullSource.replace(/["')\]}]+$/g, "").trimEnd();
+	const lastTok = (unbracketed.split(/\s+/).pop() ?? "").replace(/^["'(]+/, "").replace(/["')\]}]+$/g, "");
+	const base = lastTok.split("/").pop() ?? "";
+	const hasExt = /\.[A-Za-z]{1,5}$/.test(base);
+	const isBareDomain = !lastTok.includes("/") && /\.(com|org|net|io|co|ai|edu|gov|dev)$/i.test(lastTok);
+	if (hasExt && !isBareDomain) {
+		return sliceTailVisible(base, 20);
+	}
+	// Fallback: last meaningful word of remainder so a splice never shows a bare " …".
+	const lastWord = remainder.replace(/["')\]}]+$/g, "").trim().split(/\s+/).pop() ?? "";
+	return lastWord && lastWord.length <= 20 ? lastWord : "";
 }
 
 interface ActivityRow {
@@ -290,42 +339,71 @@ interface ActivityRow {
 	tail?: string;
 }
 
-// A + D + E funnel:
-//   E (adaptive): `~` always; collapse deep path middles only if needed.
-//   A: wrap cleanly at word boundaries, up to 2 visual rows per call.
-//   D: only when a call exceeds 2 rows, splice the last row keeping the tail.
-function formatActivityRows(entry: string, contentWidth: number, maxRows = 2): ActivityRow[] {
-	const w = Math.max(12, contentWidth);
-	const s = shortenHome(entry);
-	if (visibleWidth(s) <= w) return [{ indent: "", head: s }];
+// A + D + E funnel (exact column budgets, direct source offsets, no re-join artifacts):
+//   E (adaptive): `~` always; collapse deep path middles only if line overflows.
+//   A: up to 2 visual rows; row 1 budget = w, row 2 budget = w - 2 (hanging indent).
+//   D: only if remainder exceeds row 2's budget, splice row 2 keeping a meaningful tail.
+function formatActivityRows(entry: string, contentWidth: number): ActivityRow[] {
+	const s = sanitize(String(entry)).replace(/\s+/g, " ").trim();
+	if (!s) return [];
+	const w = Math.max(1, contentWidth);
+	if (w < 12) {
+		return visibleWidth(s) <= w ? [{ indent: "", head: s }] : [{ indent: "", head: sliceHardGrapheme(s, Math.max(1, w - 2)) + "…" }];
+	}
 
-	const compacted = collapseMiddlePaths(s);
+	const sHome = shortenHome(s);
+	if (visibleWidth(sHome) <= w) return [{ indent: "", head: sHome }];
+
+	const compacted = collapseMiddlePaths(sHome, w);
 	if (visibleWidth(compacted) <= w) return [{ indent: "", head: compacted }];
 
-	const wrapped = wrapTextWithAnsi(compacted, w).map((l) => l.trimEnd());
-	if (wrapped.length <= maxRows) {
+	// Stage A (lossless): wrap at word boundaries using the tighter row-2 budget
+	// (w - 2) so EVERY resulting row fits both row 1 and indented row 2.
+	const tightW = Math.max(1, w - 2);
+	const wrapped = wrapTextWithAnsi(compacted, tightW).map((l) => l.trimEnd());
+	if (wrapped.length <= 2) {
 		return wrapped.map((head, i) => ({ indent: i === 0 ? "" : "  ", head }));
 	}
 
-	const rows: ActivityRow[] = wrapped.slice(0, maxRows - 1).map((head) => ({ indent: "", head }));
-	const remainder = wrapped
-		.slice(maxRows - 1)
-		.map((l) => l.trim())
-		.filter(Boolean)
-		.join(" ");
-	let tail = tailFor(remainder);
-	let avail = w - 2 - (tail ? visibleWidth(tail) + 3 : 1) - 1;
-	if (tail && avail < 12) {
-		tail = "";
-		avail = w - 2 - 2;
+	// Overflows 2 rows -> Stage D. Compute row 1 with word preference at full row-1 budget,
+	// and derive the exact remainder from the source string (never re-join with " ").
+	const wFull = wrapTextWithAnsi(compacted, w).map((l) => l.trimEnd());
+	let row1Text = wFull[0];
+	let offset = row1Text.length;
+	if (!compacted.startsWith(row1Text)) {
+		const fallback = cutHeadClean(compacted, w);
+		row1Text = fallback.text;
+		offset = fallback.nextStart;
+	} else {
+		while (offset < compacted.length && compacted[offset] === " ") offset++;
 	}
-	rows.push({
-		indent: "  ",
-		head: cutClean(remainder, Math.max(6, avail)),
-		spliced: true,
-		...(tail ? { tail } : {}),
-	});
-	return rows;
+	const rest = compacted.slice(offset);
+	const row1: ActivityRow = { indent: "", head: row1Text };
+	const row2Budget = Math.max(1, w - 2); // exact: indent("  ") + head <= w
+	if (visibleWidth(rest) <= row2Budget) {
+		return [row1, { indent: "  ", head: rest }];
+	}
+
+	// Stage D: row 2 overflows — splice it while preserving a tail when budget allows.
+	let tail = tailFor(compacted, rest);
+	let markerW = 3; // " … " or " …" (see renderer)
+	let avail = w - 2 - markerW - (tail ? visibleWidth(tail) : 0);
+	if (tail && avail < 6) {
+		tail = sliceTailVisible(tail, Math.max(4, Math.floor(w * 0.3)));
+		avail = w - 2 - markerW - (tail ? visibleWidth(tail) : 0);
+	}
+	if (!tail || avail < 4) {
+		tail = "";
+		markerW = 2; // trailing " …" without trailing space
+		avail = Math.max(1, w - 2 - markerW);
+	}
+	const head = cleanCutTail(rest, avail);
+	// If nothing was actually omitted (e.g. backoff matched rest length), don't show an ellipsis.
+	if (visibleWidth(head) >= visibleWidth(rest)) {
+		return [row1, { indent: "  ", head: rest }];
+	}
+	const cleanTail = tail && !head.endsWith(tail) ? tail : "";
+	return [row1, { indent: "  ", head, spliced: true, ...(cleanTail ? { tail: cleanTail } : {}) }];
 }
 
 function textOf(message: unknown): string {
@@ -339,9 +417,10 @@ function textOf(message: unknown): string {
 }
 
 function formatUsage(d: SubagentDetails): string {
+	const toolCount = Array.isArray(d.toolLog) ? d.toolLog.length : 0;
 	const parts = [
 		`${d.turns} turn${d.turns === 1 ? "" : "s"}`,
-		`${d.toolLog.length} tool calls`,
+		`${toolCount} tool calls`,
 		`↑${d.input} ↓${d.output}`,
 	];
 	if (d.cost > 0) parts.push(`$${d.cost.toFixed(4)}`);
@@ -618,7 +697,7 @@ export default function (pi: ExtensionAPI) {
 				.trim();
 			if (!d) return new Text(rawText || "(no output)", 0, 0);
 
-			const toolLog = Array.isArray(d.toolLog) ? d.toolLog : [];
+			const cleanLog = (Array.isArray(d.toolLog) ? d.toolLog : []).filter((x): x is string => typeof x === "string");
 			const makeHeader = () => {
 				const icon =
 					d.status === "running"
@@ -636,9 +715,9 @@ export default function (pi: ExtensionAPI) {
 			if (expanded) {
 				const container = new Container();
 				container.addChild(new Text(header, 0, 0));
-				if (toolLog.length > 0) {
+				if (cleanLog.length > 0) {
 					container.addChild(new Spacer(1));
-					for (const raw of toolLog) {
+					for (const raw of cleanLog) {
 						container.addChild(new Text(theme.fg("muted", `→ ${normalizeToolLine(raw)}`), 0, 0));
 					}
 				}
@@ -647,7 +726,7 @@ export default function (pi: ExtensionAPI) {
 					if (d.status === "completed") {
 						container.addChild(new Markdown(rawText, 0, 0, getMarkdownTheme()));
 					} else {
-						container.addChild(new Text(theme.fg("error", rawText), 0, 0));
+						container.addChild(new Text(theme.fg("error", sanitize(rawText)), 0, 0));
 					}
 				}
 				container.addChild(new Spacer(1));
@@ -658,19 +737,27 @@ export default function (pi: ExtensionAPI) {
 			// Collapsed card budget: at most 12 visual rows for the tool log (11 + a hint row
 			// when overflowing). Error and usage footer stay pinned below the log.
 			const MAX_TOOL_ROWS = 12;
+			let cachedWidth = -1;
+			let cachedLines: string[] | undefined;
 			return {
-				invalidate() {},
+				invalidate() {
+					cachedWidth = -1;
+					cachedLines = undefined;
+				},
 				render(width: number): string[] {
+					if (width === cachedWidth && cachedLines) return cachedLines;
 					const w = Math.max(1, width);
 					const hardFit = (line: string) => truncateToWidth(line, w, "");
 					const lines = [hardFit(makeHeader())];
 
 					const allRows: string[] = [];
-					for (const raw of toolLog) {
-						for (const r of formatActivityRows(normalizeToolLine(raw), w - 2, 2)) {
+					for (const raw of cleanLog) {
+						for (const r of formatActivityRows(normalizeToolLine(raw), w - 2)) {
 							let text = theme.fg("muted", `  ${r.indent}${r.head}`);
 							if (r.spliced) {
-								text += theme.fg("dim", " … ") + (r.tail ? theme.fg("muted", r.tail) : "");
+								text += r.tail
+									? theme.fg("dim", " … ") + theme.fg("muted", r.tail)
+									: theme.fg("dim", " …");
 							}
 							allRows.push(hardFit(text));
 						}
@@ -686,9 +773,11 @@ export default function (pi: ExtensionAPI) {
 					}
 
 					if (d.status !== "running" && d.status !== "completed" && d.error) {
-						lines.push(hardFit(`  ${theme.fg("error", d.error.split("\n")[0])}`));
+						lines.push(hardFit(`  ${theme.fg("error", sanitize(d.error).split("\n")[0])}`));
 					}
 					lines.push(hardFit(theme.fg("dim", formatUsage(d))));
+					cachedWidth = width;
+					cachedLines = lines;
 					return lines;
 				},
 			};
