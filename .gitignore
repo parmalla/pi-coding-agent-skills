@@ -19,9 +19,10 @@ web-search-keys.env
 web-search.json
 web-search.json.bak
 
-# Omarchy system-installed skills (symlinks to /usr/share/omarchy/)
+# Omarchy system-installed skills & extensions (symlinks to /usr/share/omarchy/)
 skills/omarchy*
 skills/diagnose-crash
+extensions/omarchy*
 
 # Local key files accidentally created inside the repo
 skills/pi-web-access/**/web-search-keys.env
