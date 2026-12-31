@@ -13,7 +13,7 @@ The tool registers with **`exposure: "model-only"`**: the model can call `subage
 | `plan.ts` | Pure parameter validation, tool allowlist and child argv planning |
 | `lifecycle.ts` | Pure immutable process finite-state machine (`transitionLifecycle(state, event) → { state, effects }`) |
 | `runner.ts` | Side-effect executor for lifecycle effects: spawn, pipes, timers, abort/shutdown, serial dispatch queue and single settlement |
-| `protocol.ts` | Child JSONL reducer: tool events, assistant turns/messages, nested tool-result usage, `agent_settled` and UTF-8 stderr tail |
+| `protocol.ts` | Child JSONL reducer: tool events, assistant turns/messages, assistant vs nested/compaction usage split, `agent_settled` and UTF-8 stderr tail |
 | `tracker.ts` | Tool-call state, codemode `details.calls` correlation, `models.*` pseudo-calls, storage caps and final record settlement |
 | `finalize.ts` | Terminal status precedence, inline caps and `0o600` temp persistence of full reports |
 | `process.ts` | Pi invocation lookup, process-tree kill, Linux start-time-verified SIGKILL watchdog, orphan watcher and stale temp cleanup |
@@ -37,7 +37,11 @@ Key invariants:
 
 - Final report text comes from the last assistant `message_end` (never stale earlier-turn preamble text).
 - `agent_settled.aborted` is authoritative for child-level abort when present; parent-requested abort is tracked separately by the lifecycle.
-- Usage sums assistant `message_end` usage plus nested model work reported on `toolResult` usage.
+- Card `details` totals sum assistant `message_end` usage plus nested `toolResult` and `compaction_end` usage (all numeric-coerced).
+- At settlement, assistant usage is grouped by child `${provider}/${responseModel ?? model}` and recorded to the parent session with `pi.appendUsage()` (`kind: "subagent"`). Nested `toolResult` usage and compaction `result.usage` are cross-model/non-assistant amounts that pi natively buckets under `Tools/summaries`, so they are summed once and returned on the outer tool result's `usage` field — never attributed to an unrelated assistant model, and never double-counted.
+- If `pi.appendUsage` is unavailable or a model bucket throws (for example a stale session runtime after forced teardown), only the uncommitted assistant buckets are also returned on `result.usage` as an exact fallback.
+- `note` on usage entries is a sanitized, surrogate-safe short task label stored as JSONL metadata only (pi 1.12 does not render `note` for `kind: "subagent"`). `/session` merges usage by model key, so child usage merges with the parent row when both use the same model.
+- Card footer shows turns, tool counts, `↑in ↓out`, `$cost` when positive, `R…`/`W…` cache counts when positive, and duration.
 - Real `tool_execution_end` status/duration beats codemode snapshots; final snapshots still complete non-ended and `models.*` records and may backfill error text. Final settlement guarantees zero `running` statuses in returned `details.toolCalls`, including synthesized inner records.
 
 ## Tests

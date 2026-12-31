@@ -10,10 +10,11 @@ import {
 	type LifecycleState,
 	transitionLifecycle,
 } from "./lifecycle.ts";
-import { ProtocolReducer } from "./protocol.ts";
+import { hasUsageActivity, normalizeToolUsage, ProtocolReducer, sumToolUsages } from "./protocol.ts";
 import { getPiInvocation, killTree, spawnOrphanWatcher } from "./process.ts";
+import { sanitize, sliceWholeChars } from "./text.ts";
 import { buildRunPlan } from "./plan.ts";
-import type { ProcessOutcome, RunStatus, SubagentDetails, SubagentInput } from "./types.ts";
+import type { ProcessOutcome, RunStatus, SubagentDetails, SubagentInput, ToolUsage } from "./types.ts";
 
 export interface ActiveRunHandle {
 	shutdown(): void;
@@ -35,6 +36,13 @@ export interface RunSubagentOptions {
 	host: {
 		getActiveTools(): string[];
 		getAllTools(): Array<{ name: string; exposure?: string }>;
+		appendUsage?(record: {
+			kind: string;
+			provider: string;
+			model: string;
+			usage: ToolUsage;
+			note?: string;
+		}): void;
 	};
 	/** Per-extension-instance registry of live runs, used for session_shutdown. */
 	activeRuns?: Set<ActiveRunHandle>;
@@ -48,6 +56,14 @@ export interface RunSubagentOptions {
 
 function toError(value: unknown): Error {
 	return value instanceof Error ? value : new Error(String(value));
+}
+
+function usageNote(task: string): string | undefined {
+	const oneLine = sanitize(String(task ?? ""))
+		.replace(/\s+/g, " ")
+		.trim();
+	if (!oneLine) return undefined;
+	return oneLine.length > 80 ? `${sliceWholeChars(oneLine, 79)}…` : oneLine;
 }
 
 export async function runSubagent(options: RunSubagentOptions): Promise<SubagentToolResult> {
@@ -75,6 +91,8 @@ export async function runSubagent(options: RunSubagentOptions): Promise<Subagent
 		turns: 0,
 		input: 0,
 		output: 0,
+		cacheRead: 0,
+		cacheWrite: 0,
 		cost: 0,
 		contextTokens: 0,
 		durationMs: 0,
@@ -97,6 +115,41 @@ export async function runSubagent(options: RunSubagentOptions): Promise<Subagent
 	let cleanedUp = false;
 	let suppressUpdates = false;
 	let resolved = false;
+	let usageFlushed = false;
+
+	/**
+	 * Flush assistant usage via appendUsage() (one UsageEntry per provider/model) and
+	 * return everything that belongs on the tool result's `usage` field:
+	 *   - nested toolResult + compaction usage (pi groups under "Tools/summaries"), plus
+	 *   - any assistant usage buckets that could NOT be appended (exact fallback, never double-counted).
+	 */
+	function flushUsage(): ToolUsage | undefined {
+		if (usageFlushed) return undefined;
+		usageFlushed = true;
+		const note = usageNote(params.task);
+		const uncommitted: ToolUsage[] = [];
+		for (const record of protocol.assistantUsageBuckets()) {
+			if (!host.appendUsage) {
+				uncommitted.push(record.usage);
+				continue;
+			}
+			try {
+				host.appendUsage({
+					kind: "subagent",
+					provider: record.provider,
+					model: record.model,
+					usage: normalizeToolUsage(record.usage),
+					...(note ? { note } : {}),
+				});
+			} catch {
+				// Failed appendUsage calls do not commit an entry; return them via result.usage.
+				uncommitted.push(record.usage);
+			}
+		}
+		const nested = protocol.nestedToolUsage();
+		const combined = sumToolUsages([...(nested ? [nested] : []), ...uncommitted]);
+		return hasUsageActivity(combined) ? combined : undefined;
+	}
 
 	let resolveCompletion!: (result: SubagentToolResult) => void;
 	const completion = new Promise<SubagentToolResult>((resolve) => {
@@ -278,7 +331,6 @@ export async function runSubagent(options: RunSubagentOptions): Promise<Subagent
 		return finalizeRun({
 			details,
 			tracker: protocol.tracker,
-			usage: protocol.usage,
 			outcome,
 			abortRequested: machine.abortRequested,
 			childAborted: protocol.childAborted,
@@ -291,15 +343,21 @@ export async function runSubagent(options: RunSubagentOptions): Promise<Subagent
 
 	function resolveOnce(result: SubagentToolResult): void {
 		if (resolved) return;
-		// Every settlement path is terminal, flushed and cleaned before the caller resumes.
-		flushStreams();
-		if (machine.phase !== "finalizing") machine = { ...machine, phase: "finalizing" };
-		machine = transitionLifecycle(machine, { type: "FINALIZED" }).state;
+		// Latch before external callbacks (appendUsage emits session entry events).
 		resolved = true;
-		eventQueue.length = 0;
-		clearTimers();
-		doCleanup();
-		resolveCompletion(result);
+		try {
+			// Every settlement path is terminal, flushed and cleaned before the caller resumes.
+			flushStreams();
+			const toolUsage = flushUsage();
+			if (toolUsage) result.usage = toolUsage;
+		} finally {
+			if (machine.phase !== "finalizing") machine = { ...machine, phase: "finalizing" };
+			machine = transitionLifecycle(machine, { type: "FINALIZED" }).state;
+			eventQueue.length = 0;
+			clearTimers();
+			doCleanup();
+			resolveCompletion(result);
+		}
 	}
 
 	function executeEffect(effect: LifecycleEffect): void {
@@ -392,7 +450,6 @@ export async function runSubagent(options: RunSubagentOptions): Promise<Subagent
 				content: [{ type: "text", text: message }],
 				details: { ...details, isError: true },
 				isError: true,
-				usage: protocol.usage,
 			});
 		} finally {
 			dispatching = false;

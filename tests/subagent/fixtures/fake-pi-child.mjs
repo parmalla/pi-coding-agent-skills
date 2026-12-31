@@ -40,12 +40,12 @@ function run(scenario) {
 	if (scenario === "complete") {
 		send({ type: "tool_execution_start", toolCallId: "t1", toolName: "bash", args: { command: "printf ok" } });
 		send({ type: "tool_execution_end", toolCallId: "t1", toolName: "bash", isError: false, durationMs: 12, result: { content: [{ type: "text", text: "ok" }] } });
+		send({ type: "message_end", message: assistant("earlier preamble", "toolUse", { provider: "fake", model: "model-a", responseModel: "model-a-actual" }) });
 		send({ type: "message_end", message: { role: "toolResult", toolCallId: "nested", toolName: "codemode", content: [], usage: usage(40, 6) } });
-		send({ type: "message_end", message: assistant("earlier preamble", "toolUse") });
-		send({ type: "message_end", message: assistant("FINAL REPORT ✓", "stop", { provider: "fake", model: "model-x" }) });
+		send({ type: "message_end", message: assistant("FINAL REPORT ✓", "stop", { provider: "fake", model: "model-x", responseModel: "model-x-actual" }) });
 		send({ type: "agent_settled", aborted: false });
 		// Deliberately omit the final newline: settlement must flush StringDecoder + buffer.
-		process.stdout.write(JSON.stringify({ type: "message_end", message: assistant("TRAILING REPORT WITHOUT LF", "stop") }));
+		process.stdout.write(JSON.stringify({ type: "message_end", message: assistant("TRAILING REPORT WITHOUT LF", "stop", { provider: "fake", model: "model-x", responseModel: "model-x-actual" }) }));
 		setTimeout(() => process.exit(0), 20);
 		return;
 	}

@@ -206,7 +206,11 @@ export function formatUsage(d: SubagentDetails): string {
 		toolPart,
 		`↑${Number(d.input) || 0} ↓${Number(d.output) || 0}`,
 	];
+	const cacheRead = Number(d.cacheRead);
+	const cacheWrite = Number(d.cacheWrite);
 	if (typeof d.cost === "number" && Number.isFinite(d.cost) && d.cost > 0) parts.push(`$${d.cost.toFixed(4)}`);
+	if (Number.isFinite(cacheRead) && cacheRead > 0) parts.push(`R${cacheRead}`);
+	if (Number.isFinite(cacheWrite) && cacheWrite > 0) parts.push(`W${cacheWrite}`);
 	if (typeof d.durationMs === "number" && Number.isFinite(d.durationMs) && d.durationMs > 0) {
 		parts.push(`${(d.durationMs / 1000).toFixed(1)}s`);
 	}

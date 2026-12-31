@@ -213,6 +213,8 @@ export function renderExpandedResult(
 		d.turns,
 		d.input,
 		d.output,
+		d.cacheRead ?? 0,
+		d.cacheWrite ?? 0,
 		d.cost,
 		d.durationMs,
 		hashString(errStr),

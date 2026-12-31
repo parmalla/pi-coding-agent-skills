@@ -40,6 +40,8 @@ export interface SubagentDetails {
 	turns: number;
 	input: number;
 	output: number;
+	cacheRead?: number;
+	cacheWrite?: number;
 	cost: number;
 	contextTokens: number;
 	durationMs: number;
@@ -54,8 +56,25 @@ export interface ToolUsage {
 	output: number;
 	cacheRead: number;
 	cacheWrite: number;
+	cacheWrite1h?: number;
+	reasoning?: number;
+	imageOutput?: number;
 	totalTokens: number;
-	cost: { input: number; output: number; cacheRead: number; cacheWrite: number; total: number };
+	cost: {
+		input: number;
+		output: number;
+		cacheRead: number;
+		cacheWrite: number;
+		total: number;
+		totalFromProvider?: boolean;
+	};
+}
+
+/** Model-attributed usage recorded to the parent session via pi.appendUsage(). */
+export interface SubagentUsageRecord {
+	provider: string;
+	model: string;
+	usage: ToolUsage;
 }
 
 export interface SubagentInput {

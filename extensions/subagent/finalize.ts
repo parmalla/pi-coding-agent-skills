@@ -10,7 +10,6 @@ import type { ProcessOutcome, RunStatus, SubagentDetails, ToolUsage } from "./ty
 export interface FinalizeRunInput {
 	details: SubagentDetails;
 	tracker: Pick<ToolTracker, "snapshot">;
-	usage: ToolUsage;
 	outcome: ProcessOutcome;
 	abortRequested: boolean;
 	childAborted: boolean;
@@ -24,7 +23,8 @@ export interface SubagentToolResult {
 	content: Array<{ type: "text"; text: string }>;
 	details: SubagentDetails & { isError: boolean };
 	isError: boolean;
-	usage: ToolUsage;
+	/** Nested tool/compaction usage plus any assistant usage that could not be appended. */
+	usage?: ToolUsage;
 }
 
 function tailChars(s: string, maxChars: number): string {
@@ -39,7 +39,6 @@ export function finalizeRun(input: FinalizeRunInput): SubagentToolResult {
 	const {
 		details,
 		tracker,
-		usage,
 		outcome,
 		abortRequested,
 		childAborted,
@@ -127,6 +126,5 @@ export function finalizeRun(input: FinalizeRunInput): SubagentToolResult {
 		content: [{ type: "text", text: report }],
 		details: { ...details, isError },
 		isError,
-		usage,
 	};
 }

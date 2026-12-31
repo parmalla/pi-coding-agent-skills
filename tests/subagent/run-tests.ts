@@ -10,6 +10,7 @@ import { formatActivityRows } from "../../extensions/subagent/activity.ts";
 import { runSubagent, type ActiveRunHandle } from "../../extensions/subagent/runner.ts";
 import { ToolTracker } from "../../extensions/subagent/tracker.ts";
 import { ProtocolReducer } from "../../extensions/subagent/protocol.ts";
+import { formatUsage } from "../../extensions/subagent/records.ts";
 import { cleanupStaleReportFiles } from "../../extensions/subagent/process.ts";
 import { REPORT_TMP_PREFIX } from "../../extensions/subagent/config.ts";
 import type { SubagentDetails } from "../../extensions/subagent/types.ts";
@@ -27,6 +28,7 @@ type ScenarioOverrides = {
 	timings?: Record<string, number>;
 	invocation?: (args: string[]) => { command: string; args: string[] };
 	activeRuns?: Set<ActiveRunHandle>;
+	appendUsage?: (record: any) => void;
 };
 
 function runScenario(scenario: string, overrides: ScenarioOverrides = {}) {
@@ -42,6 +44,7 @@ function runScenario(scenario: string, overrides: ScenarioOverrides = {}) {
 				{ name: "read" },
 				{ name: "codemode", exposure: "codemode" },
 			],
+			...(overrides.appendUsage ? { appendUsage: overrides.appendUsage } : {}),
 		},
 		activeRuns: overrides.activeRuns ?? new Set(),
 		deps: {
@@ -246,18 +249,36 @@ test("ToolTracker settles synthesized models.* calls, correlates placeholders wi
 	assert.equal(manyDetails.toolCalls!.find((r) => r.name === "codemode")!.innerCalls!.length, 256);
 });
 
-test("runner completes real child, flushes trailing LF-less JSON and counts toolResult usage", async () => {
+test("Option A accounting: assistant usage via appendUsage per model, toolResult usage on result (no double count)", async () => {
 	const activeRuns = new Set<ActiveRunHandle>();
-	const result = await runScenario("complete", { activeRuns });
+	const usageCalls: any[] = [];
+	const result = await runScenario("complete", { activeRuns, appendUsage: (r) => usageCalls.push(r) });
 	assert.equal(result.details.status, "completed");
 	assert.equal(result.isError, false);
 	assert.equal(result.content[0].text, "TRAILING REPORT WITHOUT LF");
 	assert.equal(result.details.reportText, "TRAILING REPORT WITHOUT LF");
 	assert.equal(result.details.model, "fake/model-x");
-	// 2 assistant messages (10 input each) + one nested toolResult (40 input).
+	// 3 assistant messages (10 input each) + one nested toolResult (40 input).
 	assert.equal(result.details.input, 70);
-	assert.equal(result.usage.input, 70);
 	assert.equal(result.details.turns, 3);
+
+	// Assistant usage grouped into 2 model buckets using responseModel, recorded once each.
+	assert.equal(usageCalls.length, 2);
+	const byModel = new Map(usageCalls.map((r) => [`${r.provider}/${r.model}`, r.usage]));
+	assert.equal(byModel.get("fake/model-a-actual")?.input, 10);
+	assert.equal(byModel.get("fake/model-x-actual")?.input, 20);
+	assert.ok(usageCalls.every((r) => r.kind === "subagent" && r.note === "scenario:complete"));
+
+	// Only nested toolResult usage (40 input) is on the tool result -> pi's native Tools/summaries bucket.
+	assert.ok(result.usage, "nested tool usage is carried on result.usage");
+	assert.equal(result.usage!.input, 40);
+	assert.equal(result.usage!.output, 6);
+
+	// Cross-check exact parent session totals: UsageEntry sum + toolResult usage == child details totals.
+	const appendedInput = usageCalls.reduce((sum, r) => sum + r.usage.input, 0);
+	const appendedCost = usageCalls.reduce((sum, r) => sum + r.usage.cost.total, 0);
+	assert.equal(appendedInput + result.usage!.input, result.details.input);
+	assert.ok(Math.abs(appendedCost + result.usage!.cost.total - result.details.cost) < 1e-9);
 	assert.equal(activeRuns.size, 0);
 });
 
@@ -520,6 +541,118 @@ test("stale report cleanup removes only files older than 24h", () => {
 	} finally {
 		for (const p of [oldPath, newPath]) if (existsSync(p)) unlinkSync(p);
 	}
+});
+
+
+test("Option A fallback returns uncommitted assistant usage plus nested usage exactly once", async () => {
+	// Host without appendUsage: everything returns once on result.usage.
+	const noAppend = await runScenario("complete");
+	assert.ok(noAppend.usage);
+	assert.equal(noAppend.usage!.input, 70); // 30 assistant + 40 toolResult
+
+	// Partial failure on second appendUsage bucket: first bucket committed (10 input),
+	// uncommitted second bucket (20 input) must fall back to result.usage with nested 40.
+	const committed: any[] = [];
+	const partial = await runScenario("complete", {
+		appendUsage: (r) => {
+			if (committed.length >= 1) throw new Error("stale session runtime");
+			committed.push(r);
+		},
+	});
+	assert.equal(committed.length, 1);
+	assert.equal(committed[0].usage.input, 10);
+	assert.equal(partial.usage!.input, 60); // 20 uncommitted assistant + 40 nested
+	const totalAccounted = committed.reduce((s, r) => s + r.usage.input, 0) + partial.usage!.input;
+	assert.equal(totalAccounted, partial.details.input, "no lost or double-counted input");
+
+	// Partial usage from failed runs is also flushed and never dropped.
+	const failUsage: any[] = [];
+	const failed = await runScenario("utf8-fail", { appendUsage: (r) => failUsage.push(r) });
+	assert.equal(failed.details.status, "failed");
+	const failAppended = failUsage.reduce((s, r) => s + r.usage.input, 0) + (failed.usage?.input ?? 0);
+	assert.equal(failAppended, failed.details.input);
+});
+
+test("usage records and notes coerce hostile values, preserve optional Usage fields, and sanitize notes", async () => {
+	const details: SubagentDetails = { status: "running", turns: 0, input: 0, output: 0, cost: 0, contextTokens: 0, durationMs: 0 };
+	const protocol = new ProtocolReducer(details);
+	protocol.handleLine(JSON.stringify({
+		type: "message_end",
+		message: {
+			role: "assistant", provider: "p", model: "m", responseModel: "actual-m",
+			content: [{ type: "text", text: "ok" }], stopReason: "stop",
+			usage: { input: "12", output: 3, cacheRead: 4, cacheWrite: 5, cacheWrite1h: 2, reasoning: 1, imageOutput: 7, totalTokens: 24, cost: { input: 0.01, output: 0.02, cacheRead: 0, cacheWrite: 0, total: 0.03, totalFromProvider: true } },
+		},
+	}));
+	// String input is coerced safely (no "012" string concatenation).
+	assert.equal(details.input, 12);
+	assert.equal(protocol.usageRecords[0].model, "actual-m");
+	assert.equal(protocol.usageRecords[0].usage.cacheWrite1h, 2);
+	assert.equal(protocol.usageRecords[0].usage.imageOutput, 7);
+	assert.equal(protocol.usageRecords[0].usage.cost.totalFromProvider, true);
+
+	// Compaction usage lands in nested tool/compaction usage (Tools/summaries), not assistant model buckets.
+	assert.equal(protocol.handleLine(JSON.stringify({
+		type: "compaction_end",
+		result: { summary: "s", usage: { input: 500, output: 20, cacheRead: 0, cacheWrite: 0, totalTokens: 520, cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, total: 0.1 } } },
+	})), "throttled");
+	assert.equal(protocol.usageRecords.length, 1);
+	assert.equal(protocol.nestedToolUsage()?.input, 500);
+	assert.equal(details.input, 512);
+
+	const notes: string[] = [];
+	await runScenario("complete", {
+		params: { task: "a".repeat(78) + "🚀🚀 tail \x1b[31mred" },
+		appendUsage: (r) => notes.push(r.note),
+	});
+	for (const note of notes) {
+		assert.ok(!note.includes("\x1b"), "note ANSI stripped");
+		// No unpaired surrogates (would fail UTF-8 re-encoding in strict consumers).
+		assert.ok(!/[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/.test(note));
+	}
+});
+
+test("cache footer fields are finite, ordered after cost, and invalidate expanded cache", () => {
+	const base: any = {
+		status: "completed", turns: 2, toolCalls: [], input: 100, output: 50, cost: 0.1234,
+		cacheRead: 1500, cacheWrite: 200, durationMs: 1200, reportText: "ok",
+	};
+	const footer = formatUsage(base);
+	assert.ok(footer.includes("$0.1234"), footer);
+	assert.ok(footer.includes("R1500") && footer.includes("W200"), footer);
+	assert.ok(footer.indexOf("$0.1234") < footer.indexOf("R1500"), "cost comes before cache counts");
+	const infFooter = formatUsage({ ...base, cacheRead: Infinity, cacheWrite: NaN });
+	assert.ok(!infFooter.includes("Infinity") && !infFooter.includes("NaN"));
+
+	const theme = makeTheme();
+	const { tool } = loadTool();
+	const ctx: any = { keyHint: () => "Ctrl+O" };
+	const c1 = tool.renderResult({ content: [], details: base }, { expanded: true }, theme, ctx).render(120).join("\n");
+	ctx.lastComponent = c1;
+	base.cacheRead = 2500;
+	const c2 = tool.renderResult({ content: [], details: base }, { expanded: true }, theme, ctx);
+	const comp = c2;
+	const out2 = (comp === c1 ? comp.render(120) : comp.render(120)).join("\n");
+	assert.ok(out2.includes("R2500") && !out2.includes("R1500"), "cacheRead-only change invalidates expanded cache");
+
+	// Narrow width keeps cost visible because cost precedes cache fields.
+	const narrow = tool.renderResult({ content: [], details: base }, { expanded: false }, theme, {}).render(45).join("\n");
+	assert.ok(narrow.includes("$0.1234"), narrow);
+});
+
+test("parallel subagents sharing one appendUsage host do not duplicate records", async () => {
+	const sharedCalls: any[] = [];
+	const appendUsage = (r: any) => sharedCalls.push(r);
+	const [a, b] = await Promise.all([
+		runScenario("complete", { appendUsage }),
+		runScenario("complete", { appendUsage }),
+	]);
+	assert.equal(sharedCalls.length, 4); // 2 model buckets per run
+	const totalInput =
+		sharedCalls.reduce((s, r) => s + r.usage.input, 0) +
+		(a.usage?.input ?? 0) +
+		(b.usage?.input ?? 0);
+	assert.equal(totalInput, 140);
 });
 
 export default async function () {
