@@ -2,7 +2,9 @@
 
 **Scope:** `extensions/subagent.ts` — `renderCall`, expanded branch of `renderResult`, and the structured tool-call metadata captured in `execute()`.
 
-**Status:** Design plan only (not yet implemented). Collapsed view is considered settled (the `E → A → D` funnel + 12-row budget implemented and verified after the 3-model review). This plan focuses on `Ctrl+O` expanded view.
+**Status:** Phases 1–3 implemented. Collapsed view keeps the `E → A → D` funnel + 12-row budget (now fed top-level structured summaries + `(N inner)` codemode badge).
+
+**Verified pi 1.12 child-stream correlation (source-inspected & live-tested):** inner tools executed via `codemode` emit normal `tool_execution_start` / `tool_execution_update` / `tool_execution_end` events carrying **`parentToolCallId` = the `codemode` `toolCallId`** and `toolCallId` = `<codemodeId>/<n>`. While an inner call is running, codemode `details.calls` entries use placeholder `id: "<codemodeId>/?"` (replaced by the real inner `toolCallId` only on completion), `args` is a `previewArgs` **string**, and `models.*` calls inside codemode appear in `details.calls` with `status: "ok"` and **no** `tool_execution_start` event. Implementation uses `parentToolCallId` (with `<codemodeId>/` id-prefix fallback when the field is absent — never guessing from active-codemode count alone so direct top-level calls running alongside a codemode are never mis-nested), matches placeholder entries 1:1 against unconsumed inner children in start order, normalizes `ok → done`, and synthesizes stable records for `models.*` pseudo-calls. Per-call durations `<100ms` display as `<0.1s`.
 
 ---
 
@@ -47,7 +49,7 @@
 | `Text` (`paddingX = 0`) normalizes `\t` to 3 spaces and wraps with `wrapTextWithAnsi` to the supplied width, caching `cachedLines` when text and width are unchanged. | `Text` is safe for long commands and paths — they wrap cleanly instead of overflowing. Still run `sanitize()` on untrusted strings (`stderr`, `errorMessage`) to strip control sequences. |
 | `Markdown` (`class Markdown` in pi-tui) caches `cachedLines` and incrementally reuses `lexedBlocks` / `blocks`. `md.setText(text)` only clears line caches, **keeping block-lex caches**. `md.invalidate()` also clears `blocks` and `defaultStylePrefix` (theme-dependent). | Reuse **one** `Markdown` instance for the report. Update its text with `md.setText(...)` when text changes, and rely on pi's component `invalidate()` on theme changes. Constructing `new Markdown(...)` on every `onUpdate` throws away block caches (measured issue in review). |
 | `Container` caches `childLines` via `renderChildLines(this.children, width, this.childLines)` — unchanged child references + unchanged order skip child re-renders. `container.clear()` or rebuilding a fresh `Container` discards that cache. | Reuse `context.lastComponent` (`Container` or small custom cache holder) across `renderResult` calls. Keep stable child component instances per tool call and update them via `Text.setText` only when that call's line changes. |
-| `context` on `renderCall`/`renderResult` provides: `lastComponent`, `state` (shared row-local state), `isPartial`, `expanded`, `isError`, `durationMs`, `keyHint(action, description)`, `invalidate()`. | Use `context.state` or `context.lastComponent` for slot-local caches. Use `context.keyHint("app.tools.expand", "to collapse")` so the footer respects user keybinding remaps (verified keybinding id: `"app.tools.expand"`, default `ctrl+o`, description `"Toggle tool output"`). |
+| `context` on `renderCall`/`renderResult` provides: `lastComponent` (previous component for **that** slot), `state` (shared across `renderCall` and `renderResult`), `isPartial`, `expanded`, `isError`, `durationMs`, `keyHint(action, description)`, `invalidate()`. Pi docs specify: keep slot-local caches on `lastComponent` and reserve `context.state` for cross-slot data. | Keep expanded `renderResult` cache keyed by its slot's `lastComponent` (not `context.state`). Use `context.keyHint("app.tools.expand", "to collapse")` so the footer respects user keybinding remaps (verified keybinding id: `"app.tools.expand"`, default `ctrl+o`, description `"Toggle tool output"`). |
 | `codemode` result `details` has shape `{ calls: [...] }` (verified in `executeCodemode` snapshot): each entry has `id` (set to inner `outcome.toolCall.id` on completion), `name`, `args` (already `previewArgs(args)`), `status` (`"running" \| "done" \| "error" \| "cancelled"`), `durationMs`, and optional `error`. Codemode also emits inner `tool_execution_start` events on stdout. | We can build a **true nested tree** from JSON events rather than guessing from string order, and deduplicate inner calls that appear both as top-level stream events and inside `details.calls`. |
 
 ---
@@ -170,7 +172,7 @@ Report
 (running — report appears here when the subagent finishes)
 ```
 
-- Tool rows for completed calls in `muted`/`dim`; active call(s) highlighted with `warning` icon (`⏳` or `◐` — prefer static `◐`/`⏳` since expanded view re-renders on events rather than animating a timer).
+- Tool rows for completed calls in `muted`/`dim`; active call(s) highlighted with the static `warning` icon `⏳` (matches the subagent running header icon; expanded view re-renders on events rather than animating a timer).
 
 ### 4.4 Failure — diagnostics block with sanitized stderr (width ~100)
 
@@ -230,7 +232,10 @@ interface ToolCallRecord {
   status: "running" | "done" | "error" | "cancelled";
   isError?: boolean;
   durationMs?: number;
-  innerCalls?: ToolCallRecord[]; // populated for codemode calls
+  error?: string;                // short failure detail (rendered dim on failed rows when present)
+  innerCalls?: ToolCallRecord[]; // populated for codemode calls (storage-capped at 256: first 64 + last 192)
+  innerToolCount?: number;       // real inner tool executions (excludes models.* pseudo-calls)
+  omittedInnerCalls?: number;    // inner rows omitted from stored innerCalls by storage cap
 }
 
 interface SubagentDetails {
@@ -240,7 +245,9 @@ interface SubagentDetails {
   cwd?: string;                  // only when params.cwd was overridden
   toolsOverride?: string[];      // only when params.tools was explicitly passed
   toolCalls: ToolCallRecord[];   // TOP-LEVEL calls only (codemode inner calls live in innerCalls)
-  toolCount?: number;            // total real tool calls incl. codemode inner (for usage footer)
+  toolCount?: number;            // total real tool calls incl. inner tools, excl. wrappers and models.*
+  toolInnerCount?: number;       // inner real tool executions (keeps footer consistent after top cap)
+  reportTruncated?: boolean;     // true when inline reportText was truncated (drives fallback notice)
   turns: number;
   input: number;
   output: number;
@@ -290,12 +297,14 @@ Currently `execute()` only listens to `tool_execution_start` and `message_end`. 
    - On child process `close`/`exit`/`finish`: any records still in `"running"` status are marked `"done"` (if child succeeded) or `"cancelled"` (if aborted/failed) so no stale spinner is left in expanded view.
 5. Emit `onUpdate` on `tool_execution_end` for `codemode` and regular tools (throttled), and on final return.
 
-### Usage counting clarity
+### Usage counting clarity (implemented)
 
 - `turns` = assistant `message_end` count (unchanged).
-- `toolCount` = **all real tool executions** (top-level non-codemode calls + all inner codemode calls), excluding the `codemode` wrapper itself from double-counting OR clearly labeled:
-  - Label: `${turns} turns · ${topLevelNonCodeCalls + innerCalls} tool calls${innerCalls ? ` (${innerCalls} via codemode)` : ""}`
-  - Example: `3 turns · 5 tool calls (3 via codemode)` — means 2 direct calls + 3 calls inside codemode = 5 real tool calls, zero double counting. State this formula in code comment.
+- `toolCount` = **real tool executions**: top-level non-codemode tool calls + real inner tool calls (`innerToolCount`), excluding `codemode` wrappers themselves (no double counting) and excluding `models.*` pseudo-calls (model invocations, rendered in the inner tree but not tool executions).
+  - Label: `${turns} turns · ${total} tool calls${innerTotal ? ` (${innerTotal} via codemode)` : ""}`
+  - Example: `3 turns · 5 tool calls (3 via codemode)` — 2 direct tool calls + 3 inner tool calls = 5, zero double counting.
+- Children whose `parentToolCallId` belongs to a **non-`codemode`** tool (or unknown parent) stay top-level in `details.toolCalls` and in `toolCount` — never dropped.
+- Late authoritative inner `tool_execution_end` events (`endedIds`) and post-exit settle (`streamDone`) are never overwritten by older codemode snapshot statuses/durations.
 
 ---
 
@@ -310,14 +319,14 @@ All strings pass through `sanitize()` (strips CSI/OSC sequences and control char
 | `grep` | `grep /<pattern>/` | Pi-native `grep` + `accent` `/<pattern>/` + ` in <shortenHome(path ?? ".")>` + `(glob)` / `limit N` when present. |
 | `find` / `ls` | `find …` / `ls …` | Pi-native `find <pattern> in <path>` / `ls <path>` (+ `(limit N)` if given). |
 | `edit` / `write` | `edit <path>` / `write <path>` | Same as summary, plus `muted` `(N edits)` or `(K bytes)` if present. Do not inline full file contents in tool header (report and pi diff viewers handle diffs separately). |
-| `codemode` | `codemode: <first non-empty line> …` | Header row: `codemode` (`toolTitle` bold) + `· N inner calls` (`dim`) + duration. Below it: script rendered via a nested `Markdown` code block ```` ```ts\n...\n``` ```` (full script up to 20 KB; if script >20 KB, render first 20 KB with a visible `dim` note `[script truncated to 20 KB — remaining N bytes]`). Below script: inner tool call rows using this same table, prefixed with dim tree guides `├─ ` / `└─ ` (`Text` with `paddingX = 2` for tree indentation; deeper inner calls — not possible since codemode depth is 1 here, but guard anyway). |
+| `codemode` | `codemode: <first non-empty line> …` plus `(N inner)` badge computed at render time from `innerCalls.length` (omit badge while `0`) | Header row: `codemode` (`toolTitle` bold) + `· N inner calls` (`dim`) + duration. Below it: **full script** rendered via a nested `Markdown` code block ```` ```ts\n...\n``` ```` (up to 20 KB safety cap; if script >20 KB, render first 20 KB with a visible `dim` note `[script truncated to 20 KB — remaining N bytes]`). Below script: inner tool call rows using this same table, prefixed with dim tree guides `├─ ` / `└─ ` (`Text` with `paddingX = 2` for tree indentation; deeper inner calls — not possible since codemode depth is 1 here, but guard anyway). |
 | `web_search`, `fetch_content`, MCP tools, other extension tools | `<name> <key args>` | Pi's expanded fallback phrasing: header `name` (`toolTitle` bold), then indented `key: value` lines (`muted`, `Text` wraps them) with values serialized cleanly (`JSON.stringify` non-strings). Skip huge base64/image payloads — render `[image payload]` instead of megabytes of base64 in `rawArgs`. |
 
 ### What goes into `rawArgs` (session storage discipline)
 
 - Keep `rawArgs` compact: strings >2 KB inside `rawArgs` (like full `write` content or a giant regex) get replaced with a preview `${slice}… [N bytes]` **inside `rawArgs`** while `summary` keeps the clean one-liner. Exception: `bash.command` and `codemode` `script` stored up to 16–20 KB so full commands are inspectable.
-- Total `toolCalls` array capped at e.g. **500 records** per subagent run (keep first 100 + last 400 if exceeded, with `omittedToolCalls` count shown in expanded view). Prevents runaway loops from bloating session JSONL.
-- Collapsed view converts `ToolCallRecord[]` to its one-line summary strings (`r.summary` / `r.summary` for top-level records only, matching collapsed's compact activity role) and keeps using the `E → A → D` funnel + 12-row budget. Inner codemode calls stay out of collapsed's top-level log to reduce noise (or count shown as `codemode: … (3 inner calls)` — decision: collapsed top-level only, with `codemode` summary already informative).
+- Top-level `toolCalls` array capped at **500 records** per subagent run (first 100 + last 400 if exceeded, with `omittedToolCalls` count shown in expanded view). Each codemode's stored `innerCalls` array is additionally capped at **256 records** (first 64 + last 192, with `omittedInnerCalls` shown in header count and a dim omission note row), and `innerToolCount` preserves true inner tool totals for the footer. String slices are surrogate-pair safe.
+- Collapsed view converts `ToolCallRecord[]` to one-line summary strings for **top-level records only** (`r.name === "codemode" && r.innerCalls?.length ? `${r.summary} (${r.innerCalls.length} inner)` : r.summary`) and keeps using the `E → A → D` funnel + 12-row budget. Inner codemode calls are never flattened into collapsed's top-level log; their count is shown via the render-time `(N inner)` badge (derived from `innerCalls.length`, not baked into `r.summary` at start time).
 
 ---
 
@@ -330,9 +339,12 @@ New rule:
   - Write full untruncated `report` to a temp file `path.join(os.tmpdir(), `pi-subagent-report-${randomSuffix}.md`)` with mode `0o600`.
   - Store `details.fullReportPath` (sanitized string) on the result.
   - Keep returning the 50 KB capped report in `content[0].text` to the parent model (parent context protection unchanged).
-- In expanded view, below the `Markdown` report render a dim/accent notice `Text`:
-  `Full report saved (50 KB truncated here): /tmp/pi-subagent-report-XXXX.md` plus dim hint to open with `read`.
-- On failure where `rawText` is an error diagnostic rather than a Markdown report: render error as plain `Text` (`theme.fg("error", ...)`), **not** `Markdown` (avoid raw stderr markdown injection or broken formatting).
+- The same save + `reportTruncated` rule applies when a failed/aborted run's partial `finalText` exceeds the inline report cap (saves `finalText`), so partial reports never truncate silently.
+- In expanded view, below the `Markdown` report (all report text is `sanitize()`d at render time so raw CSI/OSC/`\x1b[0m` never reach the terminal):
+  - If `fullReportPath` exists on disk: `Full report saved (truncated inline): <path>` (or `Full error output saved: <path>` when only diagnostics hit the cap) + ` (open with read)`.
+  - If `reportTruncated` but temp file write failed or file is gone: visible dim fallback notice `Report truncated inline (full temporary report file is unavailable)`.
+  - Temp files older than 24h (`pi-subagent-report-*.md`) are opportunistically unlinked on `session_start`.
+- On failure where `rawText` is an error diagnostic (legacy sessions without `reportText`): render error as plain `Text` (`theme.fg("error", ...)`), **not** `Markdown`. New runs always separate `reportText` (partial assistant text) from `error` (concise failure summary).
 
 ---
 
@@ -354,7 +366,7 @@ renderCall(args, theme, context) {
 
 ### 9.2 Expanded `renderResult` (reuse `Container`, `Text`s, and one `Markdown`)
 
-Keep a persistent cache object on `context.state.expanded` (created once per tool row, shared across `renderCall`/`renderResult`):
+Keep a persistent `ExpandedCache` per expanded `renderResult` slot, stored in a module-level `WeakMap<Container, ExpandedCache>` keyed by `context.lastComponent` (created once per expanded `Container` and reused on subsequent `renderResult` calls):
 
 ```ts
 interface ExpandedCache {
@@ -379,14 +391,14 @@ Rules:
    - For `codemode` scripts: cache one `Markdown` per codemode `toolCallId` and call `.setText(fenceBlock)` when script changes.
    - Report `markdown.setText(displayReport)` — preserves incremental `lexedBlocks` cache during streaming.
    - `usageText.setText(theme.fg("dim", statsLine + " · " + context.keyHint("app.tools.expand", "to collapse")))` (note: `context.keyHint` already returns themed string).
-3. **`context.state` vs instance closure:** put `ExpandedCache` on `context.state` because docs state `context.state` is shared row-local state and persists across slot updates; do not rely on a module-global `Map` (would leak across sessions — `pi-sessions`/session switching). Clean up if `session_shutdown` fires? Since `context.state` is row-local owned by pi's `ToolExecutionComponent`, it is garbage-collected with the session UI. Confirm no global Map is used.
+3. **Slot-local cache on `lastComponent` (confirmed against pi docs):** `renderCall` and `renderResult` have separate `lastComponent` slots, and `docs/extensions.md` instructs keeping slot-local caches on the returned component instance while reserving `context.state` for cross-slot data. Store `ExpandedCache` in a `WeakMap<Container, ExpandedCache>` keyed by the returned `Container` (`context.lastComponent`). Never use a strong-keyed module-global `Map` (would leak across sessions — `pi-sessions`/session switching); `WeakMap` entries are garbage-collected automatically with the component.
 4. **Theme change safety:** pi's `ToolExecutionComponent.invalidate()` re-runs `renderResult` with the current `theme`. If `renderResult` receives a `theme` object different from `cache.lastTheme`, call `cache.container.invalidate()` (propagates `invalidate()` to `Markdown` and `Text` children, clearing theme-dependent `Markdown` caches) and rebuild all text strings via `setText` with the new theme before returning. Set `cache.lastTheme = theme`.
 
 ---
 
 ## 10. Error, Abort, and Edge-Case Rules
 
-- **Aborted (`status === "aborted"`):** use `warning`-colored `⊘` (or `⏹`) icon and label `subagent aborted`, not the red `✗` error styling — user pressing Esc is not a crash. Still show completed partial report if present (`details` keeps `rawText` from partial content in collapsed and a `partialReport` field or `result.content` — note: on abort `result.content` currently holds `lastError || "Subagent aborted."` — **fix in execute**: include `finalText` partial report if one exists, or add `details.reportText` field so expanded view always has the latest report independent of error string!).
+- **Aborted (`status === "aborted"`):** use `warning`-colored `⊘` icon and label `subagent aborted`, not the red `✗` error styling — user pressing Esc is not a crash. Still show completed partial report if present (`details` keeps `rawText` from partial content in collapsed and a `partialReport` field or `result.content` — note: on abort `result.content` currently holds `lastError || "Subagent aborted."` — **fix in execute**: include `finalText` partial report if one exists, or add `details.reportText` field so expanded view always has the latest report independent of error string!).
   - *Important catch from reviewing current `execute()`:* on failure/abort `report` becomes the failure message and overwrites `finalText`. Add `details.reportText` (last assistant `finalText`, separate from `report` diagnostic string) so expanded view can show both diagnostics and partial report cleanly.
 - **Expanded branch returns for `d` missing:** fall back to plain `Text` of `result.content` sanitized (current behavior, keep).
 - **Large report (`Markdown` height):** render full `Markdown` in expanded — pi's transcript scroll handles large views; no artificial 200-line chop inside expanded view (that's the user's explicit expectation).
@@ -405,11 +417,11 @@ Rules:
 ### Phase 2 — Expanded renderers (`renderCall` + expanded `renderResult`)
 - Reuse `context.lastComponent` in `renderCall`.
 - Implement `getToolRecords(d)` legacy adapter.
-- Implement expanded layout using persistent `ExpandedCache` on `context.state` (or component-instance cache attached to `context.lastComponent` — verify `context.state` persistence in live pi, fall back to property on `lastComponent`).
+- Implement expanded layout using persistent `ExpandedCache` from a `WeakMap<Container, ExpandedCache>` keyed by `renderResult`'s `context.lastComponent`.
 - Implement per-tool `Text` rows, codemode script `Markdown` blocks + `├─`/`└─` inner call rows, error/diagnostics block (sanitized), `Markdown` report, saved-report notice, usage footer with `context.keyHint("app.tools.expand", "to collapse")`.
 
 ### Phase 3 — Collapsed view compatibility shim (small)
-- Update collapsed `renderResult` to map `getToolRecords(d)` to summary strings (`record.summary` plus `codemode` count badge e.g. `codemode: … (3 inner)` optional — decide with user during review) and keep `E → A → D` + 12-row budget unchanged.
+- Update collapsed `renderResult` to map `getToolRecords(d)` (top-level records only) to summary strings, appending the inner-count badge for codemode calls with inner calls (`${record.summary} (${record.innerCalls.length} inner)`), and keep `E → A → D` + 12-row budget unchanged.
 
 ---
 
@@ -430,12 +442,14 @@ Rules:
    - Expand/collapse with `Ctrl+O` during a running subagent and after completion.
    - Check narrow split-pane width vs fullscreen width.
    - Switch theme (`/theme` or cycle) while expanded to verify no stale colors.
-4. **Multi-model review pass** (like our funnel review): spawn 2–3 `subagent` reviewers on different models to review the new expanded rendering code for TUI/ANSI/cache bugs before considering it final.
+4. **Multi-model review pass** (completed: 2 reviewers on `deepseek-v4.1-flash` and `kimi-k3.2-flash`): findings fixed and regression-tested — report Markdown render-time sanitization; `HangingText` rewritten to wrap once per block through pi's `wrapTextWithAnsi` (preserves SGR state on all continuation lines and never drops leading-space/CJK lines at narrow widths, with whole-grapheme `fitAnsiLine` guard); `endedIds`/`streamDone` protection against late inner `tool_execution_end` being overwritten; non-`codemode` `parentToolCallId` children kept top-level; `md*` roles + highlight probe in `themeSig`; hashed signature fields (`rawArgs`, `script`, etc.); per-codemode inner storage cap + O(N) placeholder matching; malformed `details` guards (`toolsOverride` non-array, string `cost`, non-string `error`).
+5. **Automated results achieved:** 82/82 render checks pass (real pi `Markdown`/`Box`/`getMarkdownTheme()` runtime; widths 3–200; zero `\x1b[0m`; caching & theme-invalidate spies; legacy/malformed details), 39/39 `execute()` checks pass against scripted fake child subprocesses (parallel codemode nesting/dedup, `models.*`, throttling coalescing 30 rapid updates, 0o600 >50 KB temp report, ANSI/OSC stderr sanitization, abort cleanup, late inner end, non-codemode parent children, >50 KB failed partial report), and a live model subagent run verified clean nested `codemode` rendering and collapsed `(N inner)` badge.
 
 ---
 
-## 13. Decisions to Confirm Before Implementing
+## 13. Confirmed Decisions (Locked Before Implementation)
 
-1. **`codemode` script display in expanded view:** full script in a syntax-highlighted code block (recommended, full detail) vs. script only on demand? (Plan defaults to full script.)
-2. **Collapsed log with structured records:** keep collapsed showing only top-level records (`codemode: …` summary lines) so collapsed becomes cleaner as a side effect, or keep inner tool lines flat in collapsed too? (Plan recommends top-level only in collapsed, nested in expanded.)
-3. **Cache location:** `context.state.expanded` vs. properties on reused `lastComponent` — implementer can verify at runtime and use whichever pi's `ToolExecutionComponent` preserves reliably across updates (`context.state` is documented for cross-slot shared state).
+1. **`codemode` script display in expanded view — Option A (confirmed by user):** render the full script in a syntax-highlighted `Markdown` code block (up to the 20 KB safety cap, with an explicit truncation note beyond that). No script-on-demand-only mode.
+2. **Collapsed log with structured records — Option A (confirmed by user):** collapsed shows top-level records only (inner `codemode` calls are never flattened into collapsed) and appends a render-time inner-count badge to codemode summaries when `innerCalls.length > 0`, e.g. `codemode: … (3 inner)`. Inner calls are nested in expanded view only.
+3. **Cache location — resolved via pi `docs/extensions.md`:** keep expanded `renderResult` cache slot-local, keyed by `renderResult`'s `context.lastComponent` in a `WeakMap<Container, ExpandedCache>`. Do **not** use `context.state.expanded` (`context.state` is documented for cross-slot `renderCall`/`renderResult` sharing, whereas `lastComponent` is per-slot).
+4. **Status icons (confirmed by user):** running (subagent header and active tool calls) uses static `⏳` in `warning`; aborted uses `⊘` in `warning` with label `subagent aborted`.
