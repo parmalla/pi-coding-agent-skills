@@ -1,0 +1,698 @@
+{
+  "calls": [
+    [
+      "\u001b[38;5;31m\u001b[1msubagent\u001b[22m\u001b[39m                                                                        ",
+      "\u001b[38;5;32mHello                                                                           ",
+      "\u001b[38;5;32mworld\u001b[39m                                                                           ",
+      "\u001b[38;5;33mmodel: m  ·  tools: read, bash\u001b[39m                                                  "
+    ],
+    [
+      "\u001b[38;5;31m\u001b[1msubagent\u001b[22m\u001b[39m                                                                        ",
+      "\u001b[38;5;32m...\u001b[39m                                                                             "
+    ]
+  ],
+  "renders": [
+    {
+      "i": 0,
+      "expanded": false,
+      "width": 20,
+      "lines1": [
+        "\u001b[38;5;34m⏳\u001b[39m \u001b[38;5;31m\u001b[1msubagent\u001b[22m\u001b[39m\u001b[38;5;33m running \u001b[0m",
+        "\u001b[38;5;33m  $ git status\u001b[39m",
+        "\u001b[38;5;33m    --short\u001b[39m\u001b[38;5;35m … \u001b[39m\u001b[38;5;33m--stat\u001b[39m",
+        "\u001b[38;5;33m  codemode: const r\u001b[39m",
+        "\u001b[38;5;33m    = await\u001b[39m\u001b[38;5;35m … \u001b[39m\u001b[38;5;33minner\u001b[39m",
+        "\u001b[38;5;35m1 turn · 3 tool call\u001b[0m"
+      ],
+      "sameInstance": false,
+      "equalSecond": true
+    },
+    {
+      "i": 0,
+      "expanded": false,
+      "width": 40,
+      "lines1": [
+        "\u001b[38;5;34m⏳\u001b[39m \u001b[38;5;31m\u001b[1msubagent\u001b[22m\u001b[39m\u001b[38;5;33m running · p/m\u001b[39m",
+        "\u001b[38;5;33m  $ git status --short && git diff\u001b[39m",
+        "\u001b[38;5;33m    --stat\u001b[39m",
+        "\u001b[38;5;33m  codemode: const r = await\u001b[39m",
+        "\u001b[38;5;33m    tools.read(…) (2 inner)\u001b[39m",
+        "\u001b[38;5;35m1 turn · 3 tool calls (2 via codemode) ·\u001b[0m"
+      ],
+      "sameInstance": false,
+      "equalSecond": true
+    },
+    {
+      "i": 0,
+      "expanded": false,
+      "width": 80,
+      "lines1": [
+        "\u001b[38;5;34m⏳\u001b[39m \u001b[38;5;31m\u001b[1msubagent\u001b[22m\u001b[39m\u001b[38;5;33m running · p/m\u001b[39m",
+        "\u001b[38;5;33m  $ git status --short && git diff --stat\u001b[39m",
+        "\u001b[38;5;33m  codemode: const r = await tools.read(…) (2 inner)\u001b[39m",
+        "\u001b[38;5;35m1 turn · 3 tool calls (2 via codemode) · ↑10 ↓4 · $0.0010 · 1.2s\u001b[39m"
+      ],
+      "sameInstance": false,
+      "equalSecond": true
+    },
+    {
+      "i": 0,
+      "expanded": false,
+      "width": 120,
+      "lines1": [
+        "\u001b[38;5;34m⏳\u001b[39m \u001b[38;5;31m\u001b[1msubagent\u001b[22m\u001b[39m\u001b[38;5;33m running · p/m\u001b[39m",
+        "\u001b[38;5;33m  $ git status --short && git diff --stat\u001b[39m",
+        "\u001b[38;5;33m  codemode: const r = await tools.read(…) (2 inner)\u001b[39m",
+        "\u001b[38;5;35m1 turn · 3 tool calls (2 via codemode) · ↑10 ↓4 · $0.0010 · 1.2s\u001b[39m"
+      ],
+      "sameInstance": false,
+      "equalSecond": true
+    },
+    {
+      "i": 0,
+      "expanded": true,
+      "width": 20,
+      "lines1": [
+        "\u001b[38;5;34m⏳\u001b[39m \u001b[38;5;31m\u001b[1msubagent\u001b[22m\u001b[39m\u001b[38;5;33m running ",
+        "\u001b[38;5;33m· p/m\u001b[39m               ",
+        "",
+        "\u001b[38;5;35mTool activity (2    ",
+        "\u001b[38;5;35mcalls so far · 1    ",
+        "\u001b[38;5;35mcodemode · 1        ",
+        "\u001b[38;5;35mrunning)\u001b[39m            ",
+        "\u001b[38;5;32m$ git status        ",
+        "  \u001b[38;5;32m--short && git    ",
+        "  \u001b[38;5;32mdiff --stat\u001b[39m\u001b[38;5;35m  <0.1s\u001b[39m",
+        "\u001b[38;5;34m⏳ \u001b[39m\u001b[38;5;31m\u001b[1mcodemode\u001b[22m\u001b[39m\u001b[38;5;35m · 2     ",
+        "   \u001b[38;5;35minner calls\u001b[39m      ",
+        "  \u001b[38;2;157;165;169m```ts\u001b[39m             ",
+        "    \u001b[38;2;105;173;208mconst\u001b[39m\u001b[38;2;222;224;225m r =       ",
+        "  \u001b[38;2;222;224;225m\u001b[39m\u001b[38;2;105;173;208mawait\u001b[39m\u001b[38;2;222;224;225m             ",
+        "  \u001b[38;2;222;224;225mtools.read({      ",
+        "  \u001b[38;2;222;224;225m\u001b[39m\u001b[38;2;93;179;186mpath\u001b[39m\u001b[38;2;222;224;225m: \u001b[39m\u001b[38;2;222;141;90m'x'\u001b[39m\u001b[38;2;222;224;225m });\u001b[39m     ",
+        "    \u001b[38;2;105;173;208mreturn\u001b[39m\u001b[38;2;222;224;225m r;\u001b[39m       ",
+        "  \u001b[38;2;157;165;169m```\u001b[39m               ",
+        "  \u001b[38;5;35m├─ \u001b[39m\u001b[38;5;31m\u001b[1mread\u001b[22m\u001b[39m           ",
+        "     \u001b[38;5;32m~/Work/a/b/c/d/",
+        "     \u001b[38;5;32mfile.ts\u001b[39m\u001b[38;5;33m:2-6\u001b[39m\u001b[38;5;35m    ",
+        "     \u001b[38;5;35m<0.1s\u001b[39m          ",
+        "  \u001b[38;5;35m└─ \u001b[39m\u001b[38;5;34m⏳ \u001b[39m\u001b[38;5;32m$ npm test\u001b[39m  ",
+        "",
+        "\u001b[38;5;35mReport\u001b[39m              ",
+        "partial             ",
+        "",
+        "\u001b[38;5;35m1 turn · 3 tool     ",
+        "\u001b[38;5;35mcalls (2 via        ",
+        "\u001b[38;5;35mcodemode) · ↑10 ↓4 ·",
+        "\u001b[38;5;35m$0.0010 · 1.2s ·    ",
+        "\u001b[38;5;35m\u001b[39mCtrl+O to collapse  "
+      ],
+      "sameInstance": true,
+      "equalSecond": true
+    },
+    {
+      "i": 0,
+      "expanded": true,
+      "width": 40,
+      "lines1": [
+        "\u001b[38;5;34m⏳\u001b[39m \u001b[38;5;31m\u001b[1msubagent\u001b[22m\u001b[39m\u001b[38;5;33m running · p/m\u001b[39m               ",
+        "",
+        "\u001b[38;5;35mTool activity (2 calls so far · 1       ",
+        "\u001b[38;5;35mcodemode · 1 running)\u001b[39m                   ",
+        "\u001b[38;5;32m$ git status --short && git diff        ",
+        "  \u001b[38;5;32m--stat\u001b[39m\u001b[38;5;35m  <0.1s\u001b[39m                         ",
+        "\u001b[38;5;34m⏳ \u001b[39m\u001b[38;5;31m\u001b[1mcodemode\u001b[22m\u001b[39m\u001b[38;5;35m · 2 inner calls\u001b[39m             ",
+        "  \u001b[38;2;157;165;169m```ts\u001b[39m                                 ",
+        "    \u001b[38;2;105;173;208mconst\u001b[39m\u001b[38;2;222;224;225m r = \u001b[39m\u001b[38;2;105;173;208mawait\u001b[39m\u001b[38;2;222;224;225m tools.read({ \u001b[39m\u001b[38;2;93;179;186mpath\u001b[39m\u001b[38;2;222;224;225m:  ",
+        "  \u001b[38;2;222;224;225m\u001b[39m\u001b[38;2;222;141;90m'x'\u001b[39m\u001b[38;2;222;224;225m });\u001b[39m                               ",
+        "    \u001b[38;2;105;173;208mreturn\u001b[39m\u001b[38;2;222;224;225m r;\u001b[39m                           ",
+        "  \u001b[38;2;157;165;169m```\u001b[39m                                   ",
+        "  \u001b[38;5;35m├─ \u001b[39m\u001b[38;5;31m\u001b[1mread\u001b[22m\u001b[39m \u001b[38;5;32m~/Work/a/b/c/d/file.ts\u001b[39m\u001b[38;5;33m:2-6\u001b[39m\u001b[38;5;35m    ",
+        "     \u001b[38;5;35m<0.1s\u001b[39m                              ",
+        "  \u001b[38;5;35m└─ \u001b[39m\u001b[38;5;34m⏳ \u001b[39m\u001b[38;5;32m$ npm test\u001b[39m                      ",
+        "",
+        "\u001b[38;5;35mReport\u001b[39m                                  ",
+        "partial                                 ",
+        "",
+        "\u001b[38;5;35m1 turn · 3 tool calls (2 via codemode) ·",
+        "\u001b[38;5;35m↑10 ↓4 · $0.0010 · 1.2s · \u001b[39mCtrl+O to     ",
+        "collapse                                "
+      ],
+      "sameInstance": true,
+      "equalSecond": true
+    },
+    {
+      "i": 0,
+      "expanded": true,
+      "width": 80,
+      "lines1": [
+        "\u001b[38;5;34m⏳\u001b[39m \u001b[38;5;31m\u001b[1msubagent\u001b[22m\u001b[39m\u001b[38;5;33m running · p/m\u001b[39m                                                       ",
+        "",
+        "\u001b[38;5;35mTool activity (2 calls so far · 1 codemode · 1 running)\u001b[39m                         ",
+        "\u001b[38;5;32m$ git status --short && git diff --stat\u001b[39m\u001b[38;5;35m  <0.1s\u001b[39m                                  ",
+        "\u001b[38;5;34m⏳ \u001b[39m\u001b[38;5;31m\u001b[1mcodemode\u001b[22m\u001b[39m\u001b[38;5;35m · 2 inner calls\u001b[39m                                                     ",
+        "  \u001b[38;2;157;165;169m```ts\u001b[39m                                                                         ",
+        "    \u001b[38;2;105;173;208mconst\u001b[39m\u001b[38;2;222;224;225m r = \u001b[39m\u001b[38;2;105;173;208mawait\u001b[39m\u001b[38;2;222;224;225m tools.read({ \u001b[39m\u001b[38;2;93;179;186mpath\u001b[39m\u001b[38;2;222;224;225m: \u001b[39m\u001b[38;2;222;141;90m'x'\u001b[39m\u001b[38;2;222;224;225m });\u001b[39m                                  ",
+        "    \u001b[38;2;105;173;208mreturn\u001b[39m\u001b[38;2;222;224;225m r;\u001b[39m                                                                   ",
+        "  \u001b[38;2;157;165;169m```\u001b[39m                                                                           ",
+        "  \u001b[38;5;35m├─ \u001b[39m\u001b[38;5;31m\u001b[1mread\u001b[22m\u001b[39m \u001b[38;5;32m~/Work/a/b/c/d/file.ts\u001b[39m\u001b[38;5;33m:2-6\u001b[39m\u001b[38;5;35m  <0.1s\u001b[39m                                     ",
+        "  \u001b[38;5;35m└─ \u001b[39m\u001b[38;5;34m⏳ \u001b[39m\u001b[38;5;32m$ npm test\u001b[39m                                                              ",
+        "",
+        "\u001b[38;5;35mReport\u001b[39m                                                                          ",
+        "partial                                                                         ",
+        "",
+        "\u001b[38;5;35m1 turn · 3 tool calls (2 via codemode) · ↑10 ↓4 · $0.0010 · 1.2s · \u001b[39mCtrl+O to    ",
+        "collapse                                                                        "
+      ],
+      "sameInstance": true,
+      "equalSecond": true
+    },
+    {
+      "i": 0,
+      "expanded": true,
+      "width": 120,
+      "lines1": [
+        "\u001b[38;5;34m⏳\u001b[39m \u001b[38;5;31m\u001b[1msubagent\u001b[22m\u001b[39m\u001b[38;5;33m running · p/m\u001b[39m                                                                                               ",
+        "",
+        "\u001b[38;5;35mTool activity (2 calls so far · 1 codemode · 1 running)\u001b[39m                                                                 ",
+        "\u001b[38;5;32m$ git status --short && git diff --stat\u001b[39m\u001b[38;5;35m  <0.1s\u001b[39m                                                                          ",
+        "\u001b[38;5;34m⏳ \u001b[39m\u001b[38;5;31m\u001b[1mcodemode\u001b[22m\u001b[39m\u001b[38;5;35m · 2 inner calls\u001b[39m                                                                                             ",
+        "  \u001b[38;2;157;165;169m```ts\u001b[39m                                                                                                                 ",
+        "    \u001b[38;2;105;173;208mconst\u001b[39m\u001b[38;2;222;224;225m r = \u001b[39m\u001b[38;2;105;173;208mawait\u001b[39m\u001b[38;2;222;224;225m tools.read({ \u001b[39m\u001b[38;2;93;179;186mpath\u001b[39m\u001b[38;2;222;224;225m: \u001b[39m\u001b[38;2;222;141;90m'x'\u001b[39m\u001b[38;2;222;224;225m });\u001b[39m                                                                          ",
+        "    \u001b[38;2;105;173;208mreturn\u001b[39m\u001b[38;2;222;224;225m r;\u001b[39m                                                                                                           ",
+        "  \u001b[38;2;157;165;169m```\u001b[39m                                                                                                                   ",
+        "  \u001b[38;5;35m├─ \u001b[39m\u001b[38;5;31m\u001b[1mread\u001b[22m\u001b[39m \u001b[38;5;32m~/Work/a/b/c/d/file.ts\u001b[39m\u001b[38;5;33m:2-6\u001b[39m\u001b[38;5;35m  <0.1s\u001b[39m                                                                             ",
+        "  \u001b[38;5;35m└─ \u001b[39m\u001b[38;5;34m⏳ \u001b[39m\u001b[38;5;32m$ npm test\u001b[39m                                                                                                      ",
+        "",
+        "\u001b[38;5;35mReport\u001b[39m                                                                                                                  ",
+        "partial                                                                                                                 ",
+        "",
+        "\u001b[38;5;35m1 turn · 3 tool calls (2 via codemode) · ↑10 ↓4 · $0.0010 · 1.2s · \u001b[39mCtrl+O to collapse                                   "
+      ],
+      "sameInstance": true,
+      "equalSecond": true
+    },
+    {
+      "i": 1,
+      "expanded": false,
+      "width": 20,
+      "lines1": [
+        "\u001b[38;5;38m✗\u001b[39m \u001b[38;5;31m\u001b[1msubagent\u001b[22m\u001b[39m\u001b[38;5;33m failed · \u001b[0m",
+        "\u001b[38;5;33m  read /p/0.ts\u001b[39m",
+        "\u001b[38;5;33m  read /p/1.ts\u001b[39m",
+        "\u001b[38;5;33m  read /p/2.ts\u001b[39m",
+        "\u001b[38;5;33m  read /p/3.ts\u001b[39m",
+        "\u001b[38;5;33m  read /p/4.ts\u001b[39m",
+        "  \u001b[38;5;38mSubagent failed (e\u001b[0m",
+        "\u001b[38;5;35m2 turns · 5 tool cal\u001b[0m"
+      ],
+      "sameInstance": false,
+      "equalSecond": true
+    },
+    {
+      "i": 1,
+      "expanded": false,
+      "width": 40,
+      "lines1": [
+        "\u001b[38;5;38m✗\u001b[39m \u001b[38;5;31m\u001b[1msubagent\u001b[22m\u001b[39m\u001b[38;5;33m failed · p/m\u001b[39m",
+        "\u001b[38;5;33m  read /p/0.ts\u001b[39m",
+        "\u001b[38;5;33m  read /p/1.ts\u001b[39m",
+        "\u001b[38;5;33m  read /p/2.ts\u001b[39m",
+        "\u001b[38;5;33m  read /p/3.ts\u001b[39m",
+        "\u001b[38;5;33m  read /p/4.ts\u001b[39m",
+        "  \u001b[38;5;38mSubagent failed (exited with code 1).\u001b[39m",
+        "\u001b[38;5;35m2 turns · 5 tool calls · ↑100 ↓20 · $0.0\u001b[0m"
+      ],
+      "sameInstance": false,
+      "equalSecond": true
+    },
+    {
+      "i": 1,
+      "expanded": false,
+      "width": 80,
+      "lines1": [
+        "\u001b[38;5;38m✗\u001b[39m \u001b[38;5;31m\u001b[1msubagent\u001b[22m\u001b[39m\u001b[38;5;33m failed · p/m\u001b[39m",
+        "\u001b[38;5;33m  read /p/0.ts\u001b[39m",
+        "\u001b[38;5;33m  read /p/1.ts\u001b[39m",
+        "\u001b[38;5;33m  read /p/2.ts\u001b[39m",
+        "\u001b[38;5;33m  read /p/3.ts\u001b[39m",
+        "\u001b[38;5;33m  read /p/4.ts\u001b[39m",
+        "  \u001b[38;5;38mSubagent failed (exited with code 1).\u001b[39m",
+        "\u001b[38;5;35m2 turns · 5 tool calls · ↑100 ↓20 · $0.0200 · 5.0s\u001b[39m"
+      ],
+      "sameInstance": false,
+      "equalSecond": true
+    },
+    {
+      "i": 1,
+      "expanded": false,
+      "width": 120,
+      "lines1": [
+        "\u001b[38;5;38m✗\u001b[39m \u001b[38;5;31m\u001b[1msubagent\u001b[22m\u001b[39m\u001b[38;5;33m failed · p/m\u001b[39m",
+        "\u001b[38;5;33m  read /p/0.ts\u001b[39m",
+        "\u001b[38;5;33m  read /p/1.ts\u001b[39m",
+        "\u001b[38;5;33m  read /p/2.ts\u001b[39m",
+        "\u001b[38;5;33m  read /p/3.ts\u001b[39m",
+        "\u001b[38;5;33m  read /p/4.ts\u001b[39m",
+        "  \u001b[38;5;38mSubagent failed (exited with code 1).\u001b[39m",
+        "\u001b[38;5;35m2 turns · 5 tool calls · ↑100 ↓20 · $0.0200 · 5.0s\u001b[39m"
+      ],
+      "sameInstance": false,
+      "equalSecond": true
+    },
+    {
+      "i": 1,
+      "expanded": true,
+      "width": 20,
+      "lines1": [
+        "\u001b[38;5;38m✗\u001b[39m \u001b[38;5;31m\u001b[1msubagent\u001b[22m\u001b[39m\u001b[38;5;33m failed · ",
+        "\u001b[38;5;33mp/m\u001b[39m                 ",
+        "\u001b[38;5;35mthinking: high ·    ",
+        "\u001b[38;5;35mtools: read · cwd:  ",
+        "\u001b[38;5;35m/tmp/proj\u001b[39m           ",
+        "",
+        "\u001b[38;5;35mTool activity (5    ",
+        "\u001b[38;5;35mcalls)\u001b[39m              ",
+        "\u001b[38;5;35m… 4 earlier tool    ",
+        "\u001b[38;5;35mcalls omitted from  ",
+        "\u001b[38;5;35mstored log\u001b[39m          ",
+        "\u001b[38;5;38m✗ \u001b[39m\u001b[38;5;31m\u001b[1mread\u001b[22m\u001b[39m \u001b[38;5;32m/p/0.ts\u001b[39m\u001b[38;5;35m      ",
+        "  \u001b[38;5;35m(failed)\u001b[39m\u001b[38;5;35m — boom\u001b[39m\u001b[38;5;35m   ",
+        "  \u001b[38;5;35m<0.1s\u001b[39m             ",
+        "\u001b[38;5;38m✗ \u001b[39m\u001b[38;5;31m\u001b[1mgrep\u001b[22m\u001b[39m \u001b[38;5;36m/foo/\u001b[39m\u001b[38;5;33m in     ",
+        "  \u001b[38;5;33m/p/1.ts\u001b[39m\u001b[38;5;35m (failed)\u001b[39m\u001b[38;5;35m —",
+        "  \u001b[38;5;35mboom\u001b[39m\u001b[38;5;35m  <0.1s\u001b[39m       ",
+        "\u001b[38;5;38m✗ \u001b[39m\u001b[38;5;31m\u001b[1mread\u001b[22m\u001b[39m \u001b[38;5;32m/p/2.ts\u001b[39m\u001b[38;5;35m      ",
+        "  \u001b[38;5;35m(failed)\u001b[39m\u001b[38;5;35m — boom\u001b[39m\u001b[38;5;35m   ",
+        "  \u001b[38;5;35m<0.1s\u001b[39m             ",
+        "\u001b[38;5;38m✗ \u001b[39m\u001b[38;5;31m\u001b[1mgrep\u001b[22m\u001b[39m \u001b[38;5;36m/foo/\u001b[39m\u001b[38;5;33m in     ",
+        "  \u001b[38;5;33m/p/3.ts\u001b[39m\u001b[38;5;35m (failed)\u001b[39m\u001b[38;5;35m —",
+        "  \u001b[38;5;35mboom\u001b[39m\u001b[38;5;35m  <0.1s\u001b[39m       ",
+        "\u001b[38;5;34m⊘ \u001b[39m\u001b[38;5;31m\u001b[1mread\u001b[22m\u001b[39m \u001b[38;5;32m/p/4.ts\u001b[39m\u001b[38;5;35m      ",
+        "  \u001b[38;5;35m(cancelled)\u001b[39m\u001b[38;5;35m  <0.1s\u001b[39m",
+        "",
+        "\u001b[38;5;35mDiagnostics\u001b[39m         ",
+        "\u001b[38;5;33mexit code 1\u001b[39m         ",
+        "  \u001b[38;5;38mSubagent failed   ",
+        "  \u001b[38;5;38m(exited with code ",
+        "  \u001b[38;5;38m1).\u001b[39m               ",
+        "  \u001b[38;5;35mstderr (last 4    ",
+        "  \u001b[38;5;35mKB):\u001b[39m              ",
+        "  \u001b[38;5;33moops\u001b[39m              ",
+        "  \u001b[38;5;33mbad\u001b[39m               ",
+        "",
+        "\u001b[38;5;35mReport\u001b[39m              ",
+        "\u001b[38;5;35m(no final report    ",
+        "  \u001b[38;5;35mproduced)\u001b[39m         ",
+        "\u001b[38;5;35mReport truncated    ",
+        "\u001b[38;5;35minline (full        ",
+        "\u001b[38;5;35mtemporary report    ",
+        "\u001b[38;5;35mfile is unavailable)\u001b[39m",
+        "",
+        "\u001b[38;5;35m2 turns · 5 tool    ",
+        "\u001b[38;5;35mcalls · ↑100 ↓20 ·  ",
+        "\u001b[38;5;35m$0.0200 · 5.0s ·    ",
+        "\u001b[38;5;35m\u001b[39mCtrl+O to collapse  "
+      ],
+      "sameInstance": true,
+      "equalSecond": true
+    },
+    {
+      "i": 1,
+      "expanded": true,
+      "width": 40,
+      "lines1": [
+        "\u001b[38;5;38m✗\u001b[39m \u001b[38;5;31m\u001b[1msubagent\u001b[22m\u001b[39m\u001b[38;5;33m failed · p/m\u001b[39m                 ",
+        "\u001b[38;5;35mthinking: high · tools: read · cwd:     ",
+        "\u001b[38;5;35m/tmp/proj\u001b[39m                               ",
+        "",
+        "\u001b[38;5;35mTool activity (5 calls)\u001b[39m                 ",
+        "\u001b[38;5;35m… 4 earlier tool calls omitted from     ",
+        "\u001b[38;5;35mstored log\u001b[39m                              ",
+        "\u001b[38;5;38m✗ \u001b[39m\u001b[38;5;31m\u001b[1mread\u001b[22m\u001b[39m \u001b[38;5;32m/p/0.ts\u001b[39m\u001b[38;5;35m (failed)\u001b[39m\u001b[38;5;35m — boom\u001b[39m\u001b[38;5;35m  <0.1s\u001b[39m   ",
+        "\u001b[38;5;38m✗ \u001b[39m\u001b[38;5;31m\u001b[1mgrep\u001b[22m\u001b[39m \u001b[38;5;36m/foo/\u001b[39m\u001b[38;5;33m in /p/1.ts\u001b[39m\u001b[38;5;35m (failed)\u001b[39m\u001b[38;5;35m — boom\u001b[39m\u001b[38;5;35m ",
+        "  \u001b[38;5;35m<0.1s\u001b[39m                                 ",
+        "\u001b[38;5;38m✗ \u001b[39m\u001b[38;5;31m\u001b[1mread\u001b[22m\u001b[39m \u001b[38;5;32m/p/2.ts\u001b[39m\u001b[38;5;35m (failed)\u001b[39m\u001b[38;5;35m — boom\u001b[39m\u001b[38;5;35m  <0.1s\u001b[39m   ",
+        "\u001b[38;5;38m✗ \u001b[39m\u001b[38;5;31m\u001b[1mgrep\u001b[22m\u001b[39m \u001b[38;5;36m/foo/\u001b[39m\u001b[38;5;33m in /p/3.ts\u001b[39m\u001b[38;5;35m (failed)\u001b[39m\u001b[38;5;35m — boom\u001b[39m\u001b[38;5;35m ",
+        "  \u001b[38;5;35m<0.1s\u001b[39m                                 ",
+        "\u001b[38;5;34m⊘ \u001b[39m\u001b[38;5;31m\u001b[1mread\u001b[22m\u001b[39m \u001b[38;5;32m/p/4.ts\u001b[39m\u001b[38;5;35m (cancelled)\u001b[39m\u001b[38;5;35m  <0.1s\u001b[39m       ",
+        "",
+        "\u001b[38;5;35mDiagnostics\u001b[39m                             ",
+        "\u001b[38;5;33mexit code 1\u001b[39m                             ",
+        "  \u001b[38;5;38mSubagent failed (exited with code 1).\u001b[39m ",
+        "  \u001b[38;5;35mstderr (last 4 KB):\u001b[39m                   ",
+        "  \u001b[38;5;33moops\u001b[39m                                  ",
+        "  \u001b[38;5;33mbad\u001b[39m                                   ",
+        "",
+        "\u001b[38;5;35mReport\u001b[39m                                  ",
+        "\u001b[38;5;35m(no final report produced)\u001b[39m              ",
+        "\u001b[38;5;35mReport truncated inline (full temporary ",
+        "\u001b[38;5;35mreport file is unavailable)\u001b[39m             ",
+        "",
+        "\u001b[38;5;35m2 turns · 5 tool calls · ↑100 ↓20 ·     ",
+        "\u001b[38;5;35m$0.0200 · 5.0s · \u001b[39mCtrl+O to collapse     "
+      ],
+      "sameInstance": true,
+      "equalSecond": true
+    },
+    {
+      "i": 1,
+      "expanded": true,
+      "width": 80,
+      "lines1": [
+        "\u001b[38;5;38m✗\u001b[39m \u001b[38;5;31m\u001b[1msubagent\u001b[22m\u001b[39m\u001b[38;5;33m failed · p/m\u001b[39m                                                         ",
+        "\u001b[38;5;35mthinking: high · tools: read · cwd: /tmp/proj\u001b[39m                                   ",
+        "",
+        "\u001b[38;5;35mTool activity (5 calls)\u001b[39m                                                         ",
+        "\u001b[38;5;35m… 4 earlier tool calls omitted from stored log\u001b[39m                                  ",
+        "\u001b[38;5;38m✗ \u001b[39m\u001b[38;5;31m\u001b[1mread\u001b[22m\u001b[39m \u001b[38;5;32m/p/0.ts\u001b[39m\u001b[38;5;35m (failed)\u001b[39m\u001b[38;5;35m — boom\u001b[39m\u001b[38;5;35m  <0.1s\u001b[39m                                           ",
+        "\u001b[38;5;38m✗ \u001b[39m\u001b[38;5;31m\u001b[1mgrep\u001b[22m\u001b[39m \u001b[38;5;36m/foo/\u001b[39m\u001b[38;5;33m in /p/1.ts\u001b[39m\u001b[38;5;35m (failed)\u001b[39m\u001b[38;5;35m — boom\u001b[39m\u001b[38;5;35m  <0.1s\u001b[39m                                  ",
+        "\u001b[38;5;38m✗ \u001b[39m\u001b[38;5;31m\u001b[1mread\u001b[22m\u001b[39m \u001b[38;5;32m/p/2.ts\u001b[39m\u001b[38;5;35m (failed)\u001b[39m\u001b[38;5;35m — boom\u001b[39m\u001b[38;5;35m  <0.1s\u001b[39m                                           ",
+        "\u001b[38;5;38m✗ \u001b[39m\u001b[38;5;31m\u001b[1mgrep\u001b[22m\u001b[39m \u001b[38;5;36m/foo/\u001b[39m\u001b[38;5;33m in /p/3.ts\u001b[39m\u001b[38;5;35m (failed)\u001b[39m\u001b[38;5;35m — boom\u001b[39m\u001b[38;5;35m  <0.1s\u001b[39m                                  ",
+        "\u001b[38;5;34m⊘ \u001b[39m\u001b[38;5;31m\u001b[1mread\u001b[22m\u001b[39m \u001b[38;5;32m/p/4.ts\u001b[39m\u001b[38;5;35m (cancelled)\u001b[39m\u001b[38;5;35m  <0.1s\u001b[39m                                               ",
+        "",
+        "\u001b[38;5;35mDiagnostics\u001b[39m                                                                     ",
+        "\u001b[38;5;33mexit code 1\u001b[39m                                                                     ",
+        "  \u001b[38;5;38mSubagent failed (exited with code 1).\u001b[39m                                         ",
+        "  \u001b[38;5;35mstderr (last 4 KB):\u001b[39m                                                           ",
+        "  \u001b[38;5;33moops\u001b[39m                                                                          ",
+        "  \u001b[38;5;33mbad\u001b[39m                                                                           ",
+        "",
+        "\u001b[38;5;35mReport\u001b[39m                                                                          ",
+        "\u001b[38;5;35m(no final report produced)\u001b[39m                                                      ",
+        "\u001b[38;5;35mReport truncated inline (full temporary report file is unavailable)\u001b[39m             ",
+        "",
+        "\u001b[38;5;35m2 turns · 5 tool calls · ↑100 ↓20 · $0.0200 · 5.0s · \u001b[39mCtrl+O to collapse         "
+      ],
+      "sameInstance": true,
+      "equalSecond": true
+    },
+    {
+      "i": 1,
+      "expanded": true,
+      "width": 120,
+      "lines1": [
+        "\u001b[38;5;38m✗\u001b[39m \u001b[38;5;31m\u001b[1msubagent\u001b[22m\u001b[39m\u001b[38;5;33m failed · p/m\u001b[39m                                                                                                 ",
+        "\u001b[38;5;35mthinking: high · tools: read · cwd: /tmp/proj\u001b[39m                                                                           ",
+        "",
+        "\u001b[38;5;35mTool activity (5 calls)\u001b[39m                                                                                                 ",
+        "\u001b[38;5;35m… 4 earlier tool calls omitted from stored log\u001b[39m                                                                          ",
+        "\u001b[38;5;38m✗ \u001b[39m\u001b[38;5;31m\u001b[1mread\u001b[22m\u001b[39m \u001b[38;5;32m/p/0.ts\u001b[39m\u001b[38;5;35m (failed)\u001b[39m\u001b[38;5;35m — boom\u001b[39m\u001b[38;5;35m  <0.1s\u001b[39m                                                                                   ",
+        "\u001b[38;5;38m✗ \u001b[39m\u001b[38;5;31m\u001b[1mgrep\u001b[22m\u001b[39m \u001b[38;5;36m/foo/\u001b[39m\u001b[38;5;33m in /p/1.ts\u001b[39m\u001b[38;5;35m (failed)\u001b[39m\u001b[38;5;35m — boom\u001b[39m\u001b[38;5;35m  <0.1s\u001b[39m                                                                          ",
+        "\u001b[38;5;38m✗ \u001b[39m\u001b[38;5;31m\u001b[1mread\u001b[22m\u001b[39m \u001b[38;5;32m/p/2.ts\u001b[39m\u001b[38;5;35m (failed)\u001b[39m\u001b[38;5;35m — boom\u001b[39m\u001b[38;5;35m  <0.1s\u001b[39m                                                                                   ",
+        "\u001b[38;5;38m✗ \u001b[39m\u001b[38;5;31m\u001b[1mgrep\u001b[22m\u001b[39m \u001b[38;5;36m/foo/\u001b[39m\u001b[38;5;33m in /p/3.ts\u001b[39m\u001b[38;5;35m (failed)\u001b[39m\u001b[38;5;35m — boom\u001b[39m\u001b[38;5;35m  <0.1s\u001b[39m                                                                          ",
+        "\u001b[38;5;34m⊘ \u001b[39m\u001b[38;5;31m\u001b[1mread\u001b[22m\u001b[39m \u001b[38;5;32m/p/4.ts\u001b[39m\u001b[38;5;35m (cancelled)\u001b[39m\u001b[38;5;35m  <0.1s\u001b[39m                                                                                       ",
+        "",
+        "\u001b[38;5;35mDiagnostics\u001b[39m                                                                                                             ",
+        "\u001b[38;5;33mexit code 1\u001b[39m                                                                                                             ",
+        "  \u001b[38;5;38mSubagent failed (exited with code 1).\u001b[39m                                                                                 ",
+        "  \u001b[38;5;35mstderr (last 4 KB):\u001b[39m                                                                                                   ",
+        "  \u001b[38;5;33moops\u001b[39m                                                                                                                  ",
+        "  \u001b[38;5;33mbad\u001b[39m                                                                                                                   ",
+        "",
+        "\u001b[38;5;35mReport\u001b[39m                                                                                                                  ",
+        "\u001b[38;5;35m(no final report produced)\u001b[39m                                                                                              ",
+        "\u001b[38;5;35mReport truncated inline (full temporary report file is unavailable)\u001b[39m                                                     ",
+        "",
+        "\u001b[38;5;35m2 turns · 5 tool calls · ↑100 ↓20 · $0.0200 · 5.0s · \u001b[39mCtrl+O to collapse                                                 "
+      ],
+      "sameInstance": true,
+      "equalSecond": true
+    },
+    {
+      "i": 2,
+      "expanded": false,
+      "width": 20,
+      "lines1": [
+        "\u001b[38;5;37m✓\u001b[39m \u001b[38;5;31m\u001b[1msubagent\u001b[22m\u001b[39m\u001b[38;5;33m completed\u001b[39m",
+        "\u001b[38;5;33m  $ ls -la\u001b[39m",
+        "\u001b[38;5;33m  codemode: const\u001b[39m",
+        "\u001b[38;5;33m    x = 1; return x\u001b[39m",
+        "\u001b[38;5;33m  read /a\u001b[39m",
+        "\u001b[38;5;35m0 turns · 3 tool cal\u001b[0m"
+      ],
+      "sameInstance": false,
+      "equalSecond": true
+    },
+    {
+      "i": 2,
+      "expanded": false,
+      "width": 40,
+      "lines1": [
+        "\u001b[38;5;37m✓\u001b[39m \u001b[38;5;31m\u001b[1msubagent\u001b[22m\u001b[39m\u001b[38;5;33m completed\u001b[39m",
+        "\u001b[38;5;33m  $ ls -la\u001b[39m",
+        "\u001b[38;5;33m  codemode: const x = 1; return x\u001b[39m",
+        "\u001b[38;5;33m  read /a\u001b[39m",
+        "\u001b[38;5;35m0 turns · 3 tool calls · ↑1 ↓2 · 0.0s\u001b[39m"
+      ],
+      "sameInstance": false,
+      "equalSecond": true
+    },
+    {
+      "i": 2,
+      "expanded": false,
+      "width": 80,
+      "lines1": [
+        "\u001b[38;5;37m✓\u001b[39m \u001b[38;5;31m\u001b[1msubagent\u001b[22m\u001b[39m\u001b[38;5;33m completed\u001b[39m",
+        "\u001b[38;5;33m  $ ls -la\u001b[39m",
+        "\u001b[38;5;33m  codemode: const x = 1; return x\u001b[39m",
+        "\u001b[38;5;33m  read /a\u001b[39m",
+        "\u001b[38;5;35m0 turns · 3 tool calls · ↑1 ↓2 · 0.0s\u001b[39m"
+      ],
+      "sameInstance": false,
+      "equalSecond": true
+    },
+    {
+      "i": 2,
+      "expanded": false,
+      "width": 120,
+      "lines1": [
+        "\u001b[38;5;37m✓\u001b[39m \u001b[38;5;31m\u001b[1msubagent\u001b[22m\u001b[39m\u001b[38;5;33m completed\u001b[39m",
+        "\u001b[38;5;33m  $ ls -la\u001b[39m",
+        "\u001b[38;5;33m  codemode: const x = 1; return x\u001b[39m",
+        "\u001b[38;5;33m  read /a\u001b[39m",
+        "\u001b[38;5;35m0 turns · 3 tool calls · ↑1 ↓2 · 0.0s\u001b[39m"
+      ],
+      "sameInstance": false,
+      "equalSecond": true
+    },
+    {
+      "i": 2,
+      "expanded": true,
+      "width": 20,
+      "lines1": [
+        "\u001b[38;5;37m✓\u001b[39m \u001b[38;5;31m\u001b[1msubagent\u001b[22m\u001b[39m\u001b[38;5;33m completed\u001b[39m",
+        "",
+        "\u001b[38;5;35mTool activity (3    ",
+        "\u001b[38;5;35mcalls · 1 codemode)\u001b[39m ",
+        "\u001b[38;5;32m$ ls -la\u001b[39m            ",
+        "\u001b[38;5;32mcodemode: const x   ",
+        "  \u001b[38;5;32m= 1; return x\u001b[39m     ",
+        "\u001b[38;5;31m\u001b[1mread\u001b[22m\u001b[39m \u001b[38;5;32m/a\u001b[39m             ",
+        "",
+        "\u001b[38;5;35mReport\u001b[39m              ",
+        "\u001b[38;2;205;154;34mDone\u001b[39m                ",
+        "                    ",
+        "Some report with    ",
+        "\u001b[38;2;167;152;215mcode\u001b[39m.               ",
+        "",
+        "\u001b[38;5;35m0 turns · 3 tool    ",
+        "\u001b[38;5;35mcalls · ↑1 ↓2 · 0.0s",
+        "\u001b[38;5;35m· \u001b[39mCtrl+O to collapse"
+      ],
+      "sameInstance": true,
+      "equalSecond": true
+    },
+    {
+      "i": 2,
+      "expanded": true,
+      "width": 40,
+      "lines1": [
+        "\u001b[38;5;37m✓\u001b[39m \u001b[38;5;31m\u001b[1msubagent\u001b[22m\u001b[39m\u001b[38;5;33m completed\u001b[39m                    ",
+        "",
+        "\u001b[38;5;35mTool activity (3 calls · 1 codemode)\u001b[39m    ",
+        "\u001b[38;5;32m$ ls -la\u001b[39m                                ",
+        "\u001b[38;5;32mcodemode: const x = 1; return x\u001b[39m         ",
+        "\u001b[38;5;31m\u001b[1mread\u001b[22m\u001b[39m \u001b[38;5;32m/a\u001b[39m                                 ",
+        "",
+        "\u001b[38;5;35mReport\u001b[39m                                  ",
+        "\u001b[38;2;205;154;34mDone\u001b[39m                                    ",
+        "                                        ",
+        "Some report with \u001b[38;2;167;152;215mcode\u001b[39m.                  ",
+        "",
+        "\u001b[38;5;35m0 turns · 3 tool calls · ↑1 ↓2 · 0.0s · ",
+        "\u001b[38;5;35m\u001b[39mCtrl+O to collapse                      "
+      ],
+      "sameInstance": true,
+      "equalSecond": true
+    },
+    {
+      "i": 2,
+      "expanded": true,
+      "width": 80,
+      "lines1": [
+        "\u001b[38;5;37m✓\u001b[39m \u001b[38;5;31m\u001b[1msubagent\u001b[22m\u001b[39m\u001b[38;5;33m completed\u001b[39m                                                            ",
+        "",
+        "\u001b[38;5;35mTool activity (3 calls · 1 codemode)\u001b[39m                                            ",
+        "\u001b[38;5;32m$ ls -la\u001b[39m                                                                        ",
+        "\u001b[38;5;32mcodemode: const x = 1; return x\u001b[39m                                                 ",
+        "\u001b[38;5;31m\u001b[1mread\u001b[22m\u001b[39m \u001b[38;5;32m/a\u001b[39m                                                                         ",
+        "",
+        "\u001b[38;5;35mReport\u001b[39m                                                                          ",
+        "\u001b[38;2;205;154;34mDone\u001b[39m                                                                            ",
+        "                                                                                ",
+        "Some report with \u001b[38;2;167;152;215mcode\u001b[39m.                                                          ",
+        "",
+        "\u001b[38;5;35m0 turns · 3 tool calls · ↑1 ↓2 · 0.0s · \u001b[39mCtrl+O to collapse                      "
+      ],
+      "sameInstance": true,
+      "equalSecond": true
+    },
+    {
+      "i": 2,
+      "expanded": true,
+      "width": 120,
+      "lines1": [
+        "\u001b[38;5;37m✓\u001b[39m \u001b[38;5;31m\u001b[1msubagent\u001b[22m\u001b[39m\u001b[38;5;33m completed\u001b[39m                                                                                                    ",
+        "",
+        "\u001b[38;5;35mTool activity (3 calls · 1 codemode)\u001b[39m                                                                                    ",
+        "\u001b[38;5;32m$ ls -la\u001b[39m                                                                                                                ",
+        "\u001b[38;5;32mcodemode: const x = 1; return x\u001b[39m                                                                                         ",
+        "\u001b[38;5;31m\u001b[1mread\u001b[22m\u001b[39m \u001b[38;5;32m/a\u001b[39m                                                                                                                 ",
+        "",
+        "\u001b[38;5;35mReport\u001b[39m                                                                                                                  ",
+        "\u001b[38;2;205;154;34mDone\u001b[39m                                                                                                                    ",
+        "                                                                                                                        ",
+        "Some report with \u001b[38;2;167;152;215mcode\u001b[39m.                                                                                                  ",
+        "",
+        "\u001b[38;5;35m0 turns · 3 tool calls · ↑1 ↓2 · 0.0s · \u001b[39mCtrl+O to collapse                                                              "
+      ],
+      "sameInstance": true,
+      "equalSecond": true
+    },
+    {
+      "i": 3,
+      "expanded": false,
+      "width": 20,
+      "lines1": [
+        "\u001b[38;5;34m⏳\u001b[39m \u001b[38;5;31m\u001b[1msubagent\u001b[22m\u001b[39m\u001b[38;5;33m running\u001b[39m",
+        "\u001b[38;5;35m0 turns · 0 tool cal\u001b[0m"
+      ],
+      "sameInstance": false,
+      "equalSecond": true
+    },
+    {
+      "i": 3,
+      "expanded": false,
+      "width": 40,
+      "lines1": [
+        "\u001b[38;5;34m⏳\u001b[39m \u001b[38;5;31m\u001b[1msubagent\u001b[22m\u001b[39m\u001b[38;5;33m running\u001b[39m",
+        "\u001b[38;5;35m0 turns · 0 tool calls · ↑0 ↓0\u001b[39m"
+      ],
+      "sameInstance": false,
+      "equalSecond": true
+    },
+    {
+      "i": 3,
+      "expanded": false,
+      "width": 80,
+      "lines1": [
+        "\u001b[38;5;34m⏳\u001b[39m \u001b[38;5;31m\u001b[1msubagent\u001b[22m\u001b[39m\u001b[38;5;33m running\u001b[39m",
+        "\u001b[38;5;35m0 turns · 0 tool calls · ↑0 ↓0\u001b[39m"
+      ],
+      "sameInstance": false,
+      "equalSecond": true
+    },
+    {
+      "i": 3,
+      "expanded": false,
+      "width": 120,
+      "lines1": [
+        "\u001b[38;5;34m⏳\u001b[39m \u001b[38;5;31m\u001b[1msubagent\u001b[22m\u001b[39m\u001b[38;5;33m running\u001b[39m",
+        "\u001b[38;5;35m0 turns · 0 tool calls · ↑0 ↓0\u001b[39m"
+      ],
+      "sameInstance": false,
+      "equalSecond": true
+    },
+    {
+      "i": 3,
+      "expanded": true,
+      "width": 20,
+      "lines1": [
+        "\u001b[38;5;34m⏳\u001b[39m \u001b[38;5;31m\u001b[1msubagent\u001b[22m\u001b[39m\u001b[38;5;33m running\u001b[39m ",
+        "",
+        "\u001b[38;5;35mTool activity (0    ",
+        "\u001b[38;5;35mcalls so far)\u001b[39m       ",
+        "\u001b[38;5;35m(no tool calls yet)\u001b[39m ",
+        "",
+        "\u001b[38;5;35mReport\u001b[39m              ",
+        "\u001b[38;5;35m(running — report   ",
+        "  \u001b[38;5;35mappears here when ",
+        "  \u001b[38;5;35mthe subagent      ",
+        "  \u001b[38;5;35mfinishes)\u001b[39m         ",
+        "",
+        "\u001b[38;5;35m0 turns · 0 tool    ",
+        "\u001b[38;5;35mcalls · ↑0 ↓0 ·     ",
+        "\u001b[38;5;35m\u001b[39mCtrl+O to collapse  "
+      ],
+      "sameInstance": true,
+      "equalSecond": true
+    },
+    {
+      "i": 3,
+      "expanded": true,
+      "width": 40,
+      "lines1": [
+        "\u001b[38;5;34m⏳\u001b[39m \u001b[38;5;31m\u001b[1msubagent\u001b[22m\u001b[39m\u001b[38;5;33m running\u001b[39m                     ",
+        "",
+        "\u001b[38;5;35mTool activity (0 calls so far)\u001b[39m          ",
+        "\u001b[38;5;35m(no tool calls yet)\u001b[39m                     ",
+        "",
+        "\u001b[38;5;35mReport\u001b[39m                                  ",
+        "\u001b[38;5;35m(running — report appears here when     ",
+        "  \u001b[38;5;35mthe subagent finishes)\u001b[39m                ",
+        "",
+        "\u001b[38;5;35m0 turns · 0 tool calls · ↑0 ↓0 · \u001b[39mCtrl+O ",
+        "to collapse                             "
+      ],
+      "sameInstance": true,
+      "equalSecond": true
+    },
+    {
+      "i": 3,
+      "expanded": true,
+      "width": 80,
+      "lines1": [
+        "\u001b[38;5;34m⏳\u001b[39m \u001b[38;5;31m\u001b[1msubagent\u001b[22m\u001b[39m\u001b[38;5;33m running\u001b[39m                                                             ",
+        "",
+        "\u001b[38;5;35mTool activity (0 calls so far)\u001b[39m                                                  ",
+        "\u001b[38;5;35m(no tool calls yet)\u001b[39m                                                             ",
+        "",
+        "\u001b[38;5;35mReport\u001b[39m                                                                          ",
+        "\u001b[38;5;35m(running — report appears here when the subagent finishes)\u001b[39m                      ",
+        "",
+        "\u001b[38;5;35m0 turns · 0 tool calls · ↑0 ↓0 · \u001b[39mCtrl+O to collapse                             "
+      ],
+      "sameInstance": true,
+      "equalSecond": true
+    },
+    {
+      "i": 3,
+      "expanded": true,
+      "width": 120,
+      "lines1": [
+        "\u001b[38;5;34m⏳\u001b[39m \u001b[38;5;31m\u001b[1msubagent\u001b[22m\u001b[39m\u001b[38;5;33m running\u001b[39m                                                                                                     ",
+        "",
+        "\u001b[38;5;35mTool activity (0 calls so far)\u001b[39m                                                                                          ",
+        "\u001b[38;5;35m(no tool calls yet)\u001b[39m                                                                                                     ",
+        "",
+        "\u001b[38;5;35mReport\u001b[39m                                                                                                                  ",
+        "\u001b[38;5;35m(running — report appears here when the subagent finishes)\u001b[39m                                                              ",
+        "",
+        "\u001b[38;5;35m0 turns · 0 tool calls · ↑0 ↓0 · \u001b[39mCtrl+O to collapse                                                                     "
+      ],
+      "sameInstance": true,
+      "equalSecond": true
+    }
+  ]
+}

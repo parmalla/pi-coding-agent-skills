@@ -1,10 +1,12 @@
 # Plan: Subagent Expanded View (`Ctrl+O`)
 
-**Scope:** `extensions/subagent.ts` — `renderCall`, expanded branch of `renderResult`, and the structured tool-call metadata captured in `execute()`.
+**Scope (historical):** Originally written for `extensions/subagent.ts`. That single file has since been split into the `extensions/subagent/` directory extension: `index.ts` (registration/render wiring), `runner.ts` + `lifecycle.ts` (process FSM), `protocol.ts` + `tracker.ts` (JSONL reduction and tool/codemode correlation), `finalize.ts`, and `render/*`.
+
+**Current automated tests:** `tests/subagent/run.sh` is the maintained, reproducible test suite (golden render comparisons captured from pre-split `subagent.ts`, lifecycle transition invariants, fake-child process/abort/drain/truncation tests, and in-pi `pi-tui` rendering). Earlier verification counts below are preserved as historical notes from the original implementation, not counts from the current suite.
 
 **Status:** Phases 1–3 implemented. Collapsed view keeps the `E → A → D` funnel + 12-row budget (now fed top-level structured summaries + `(N inner)` codemode badge).
 
-**Verified pi 1.12 child-stream correlation (source-inspected & live-tested):** inner tools executed via `codemode` emit normal `tool_execution_start` / `tool_execution_update` / `tool_execution_end` events carrying **`parentToolCallId` = the `codemode` `toolCallId`** and `toolCallId` = `<codemodeId>/<n>`. While an inner call is running, codemode `details.calls` entries use placeholder `id: "<codemodeId>/?"` (replaced by the real inner `toolCallId` only on completion), `args` is a `previewArgs` **string**, and `models.*` calls inside codemode appear in `details.calls` with `status: "ok"` and **no** `tool_execution_start` event. Implementation uses `parentToolCallId` (with `<codemodeId>/` id-prefix fallback when the field is absent — never guessing from active-codemode count alone so direct top-level calls running alongside a codemode are never mis-nested), matches placeholder entries 1:1 against unconsumed inner children in start order, normalizes `ok → done`, and synthesizes stable records for `models.*` pseudo-calls. Per-call durations `<100ms` display as `<0.1s`.
+**Verified pi 1.12 child-stream correlation (source-inspected & live-tested):** inner tools executed via `codemode` emit normal `tool_execution_start` / `tool_execution_update` / `tool_execution_end` events carrying **`parentToolCallId` = the `codemode` `toolCallId`** and `toolCallId` = `<codemodeId>/<n>`. While an inner call is running, codemode `details.calls` entries use placeholder `id: "<codemodeId>/?"` (replaced by the real inner `toolCallId` only on completion), `args` is a `previewArgs` **string**, and `models.*` calls inside codemode appear in `details.calls` with `status: "ok"` and **no** `tool_execution_start` event. Implementation uses `parentToolCallId` (with `<codemodeId>/` id-prefix fallback when the field is absent — never guessing from active-codemode count alone so direct top-level calls running alongside a codemode are never mis-nested), matches named placeholder entries against unconsumed same-name inner children (unnamed placeholders fall back to start order, never stealing a differently named child), normalizes `ok → done`, and synthesizes stable records for `models.*` pseudo-calls. Per-call durations `<100ms` display as `<0.1s`.
 
 ---
 
@@ -427,7 +429,7 @@ Rules:
 
 ## 12. Verification Plan
 
-1. **Automated render harness** (same technique as our funnel stress tests: `pi --mode json -p -ne -e /tmp/test-expanded.ts` importing default export of `extensions/subagent.ts` with a mock `pi`, calling `renderResult` directly with a realistic ANSI stub `theme` and inspecting component output):
+1. **Automated render harness** (same technique as our funnel stress tests: `pi --mode json -p -ne -e /tmp/test-expanded.ts` importing default export of `extensions/subagent/index.ts` with a mock `pi` (today run via `tests/subagent/run.sh`), calling `renderResult` directly with a realistic ANSI stub `theme` and inspecting component output):
    - Verify expanded rendering returns components whose `.render(width)` produces lines all `visibleWidth(line) <= width` at widths `40, 62, 80, 112, 200`.
    - Assert **no `\x1b[0m` sequence appears in any returned line** (guarantees no Box background notches).
    - Assert long bash commands and full report text appear in full in stripped output (no chopped words, no missing lines).

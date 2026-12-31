@@ -43,10 +43,13 @@ pi-coding-agent-skills/
 │   └── pi-sessions/        ← Local session browser
 │       ├── pi-sessions.py  ← stdlib-only uv script (web UI)
 │       └── install.sh      ← Symlinks to ~/bin + systemd user service
-├── extensions/             ← TypeScript extension files
+├── extensions/             ← TypeScript extension files (or <name>/index.ts directory extensions)
 │   ├── answer.ts           ← Q&A extraction hook for assistant messages
 │   ├── pi-sessions.ts      ← /pi-sessions command: start service, open browser
-│   └── uv.ts               ← Bash tool wrapper: blocks forbidden Python commands, prepends shims to PATH
+│   ├── uv.ts               ← Bash tool wrapper: blocks forbidden Python commands, prepends shims to PATH
+│   └── subagent/           ← Multi-file subagent directory extension (index.ts + lifecycle/protocol/tracker/render modules)
+├── tests/
+│   └── subagent/           ← Node lifecycle tests + in-pi integration/render tests (tests/subagent/run.sh)
 └── lib/                    ← Shared modules imported by extensions (NOT loaded as extensions)
     └── uv-guard.ts         ← Single copy of the uv policy, shared by uv.ts and ssh-servers/ssh.ts
 ```
@@ -71,7 +74,7 @@ pi-coding-agent-skills/
 
 ### Extensions
 
-1. **Every extension is a single `.ts` file** in `extensions/`.
+1. **Extensions are either a single `.ts` file** (`extensions/<name>.ts`) **or a multi-file directory extension** (`extensions/<name>/index.ts` plus sibling modules; pi discovers one level deep). Never keep both `extensions/<name>.ts` and `extensions/<name>/index.ts` — pi would load both and duplicate registrations. Self-contained internals for one extension belong beside its `index.ts`; `lib/` is only for code shared across extensions.
 2. Extensions import from `@earendil-works/pi-coding-agent` (types: `ExtensionAPI`, `ExtensionContext`, `ModelRegistry`; utilities: `createBashTool`, `BorderedLoader`, etc.) and `@earendil-works/pi-ai` (LLM helpers: `complete`, `Model`, `Api`, `UserMessage`).
 3. Extension TUI components import from `@earendil-works/pi-tui` (`Component`, `Editor`, `Key`, `TUI`, etc.).
 4. **Default export pattern:**
@@ -115,7 +118,7 @@ pi-coding-agent-skills/
 
 ## Adding a New Extension
 
-1. Create `extensions/<name>.ts`
+1. Create `extensions/<name>.ts` (or `extensions/<name>/index.ts` for multi-file extensions; do not create both)
 2. Export a default function receiving `ExtensionAPI`
 3. Register commands and/or shortcuts inside the function
 4. Update the Extensions table in `README.md`
@@ -151,16 +154,17 @@ pi-coding-agent-skills/
 | `tokens-per-second.ts` | Display real-time token generation speed during streaming | Tracks `message_start`/`message_update`/`message_end` events, shows TPS in status bar, `/tps` command to toggle |
 | `pi-sessions.ts` | Open the local session browser | `/pi-sessions` command; starts `pi-sessions.service` (or spawns the app detached), opens <http://127.0.0.1:8787/>. User-facing only — no agent-facing tool. Command is `/pi-sessions`, never `/sessions`, to stay legible next to built-in `/session` |
 | `uv.ts` | Redirect Python tooling to uv equivalents | `createBashTool` with `commandPrefix` (PATH shims) + `spawnHook` (regex block), intercepts pip/pip3/poetry and python -m pip/venv/py_compile. Policy itself lives in `lib/uv-guard.ts` (shared with `ssh-servers/ssh.ts`); steps aside when pi runs with `--ssh`. |
-| `subagent.ts` | Minimal one-shot subagent delegation | Single `subagent` tool (`task`, optional `tools`/`model`/`thinking`/`cwd`/`systemPrompt`) spawning `pi --mode json -p --no-session` with prompt via stdin. Zero-config personas, blocking foreground, depth capped at 1 via `--exclude-tools subagent`. Default model is `DEFAULT_MODEL` constant (`opencode-go/deepseek-v4.1-flash`), overridable per call via `model`. Default tools include `codemode` and `codemode`/`deferred`-exposure tools. Full prompt shown in renderCall (wraps to width). Collapsed activity funnel: `~` home shortening + adaptive middle-path compaction (E) → word-boundary wrap up to 2 rows/call (A) → head…tail splice on row 2 keeping last pipe/file tail (D); 12 visual-row budget for the tool log with `… N earlier lines (Ctrl+O)` hint; collapsed shows top-level structured records only (`codemode: … (N inner)` badge; legacy `toolLog` adapted). `Ctrl+O` expanded view uses slot-local `ExpandedCache` in a `WeakMap` keyed by `renderResult`'s `context.lastComponent` (reused `Text`/`HangingText`/`Markdown`), nesting inner calls via child `parentToolCallId` events + codemode `details.calls` correlation, full `codemode` scripts (`Markdown` code blocks), diagnostics, full Markdown report, and temp-file persistence (`0o600`, >24h cleanup on session start) when the 50 KB parent report cap triggers. Parallelism uses native parallel tool calls / `codemode`. Kills full process tree on abort/shutdown and uses a detached watchdog to prevent orphans on parent SIGKILL. |
+| `subagent/` (`index.ts`) | Minimal one-shot subagent delegation (multi-file directory extension) | Single `subagent` tool (`task`, optional `tools`/`model`/`thinking`/`cwd`/`systemPrompt`) spawning `pi --mode json -p --no-session` with prompt via stdin. Zero-config personas, blocking foreground, depth capped at 1 via `--exclude-tools subagent`. Explicit process FSM in `lifecycle.ts` (`created` → `spawning` → `running` → `aborting` / `draining` → `finalizing` → `settled`; late abort during drain ignored, abort bounded by kill timeout, single settlement path) driven by `runner.ts`; `protocol.ts` reduces child JSONL (`message_end` assistant + toolResult usage, `agent_settled`) and `tracker.ts` correlates codemode inner calls. Default model is `DEFAULT_MODEL` in `config.ts` (`opencode-go/deepseek-v4.1-flash`), overridable per call via `model`. Default tools include `codemode` and `codemode`/`deferred`-exposure tools. Full prompt shown in renderCall (wraps to width). Collapsed activity funnel: `~` home shortening + adaptive middle-path compaction (E) → word-boundary wrap up to 2 rows/call (A) → head…tail splice on row 2 keeping last pipe/file tail (D); 12 visual-row budget for the tool log with `… N earlier lines (Ctrl+O)` hint; collapsed shows top-level structured records only (`codemode: … (N inner)` badge; legacy `toolLog` adapted). `Ctrl+O` expanded view uses slot-local `ExpandedCache` in a `WeakMap` keyed by `renderResult`'s `context.lastComponent` (reused `Text`/`HangingText`/`Markdown`), nesting inner calls via child `parentToolCallId` events + codemode `details.calls` correlation, full `codemode` scripts (`Markdown` code blocks), diagnostics, full Markdown report, and temp-file persistence (`0o600`, >24h cleanup on session start) when the 50 KB parent report cap triggers. `exposure: "model-only"` blocks calls from `codemode`/`ctx.executeTool` so subagent runs stay top-level and readable; parallelism uses native parallel `subagent` tool calls in one assistant turn. Kills full process tree on abort/shutdown (start-time-verified Linux SIGKILL watchdog avoids recycled PIDs) and uses a detached watcher to prevent orphans on parent SIGKILL. Tests live in `tests/subagent/`. |
 
 ## Testing
 
-There is no test suite in this repo. Validate changes by:
+Most of the repo has no test suite; validate changes by:
 
-1. **SKILL.md:** Check YAML frontmatter validity (no syntax errors, required fields present).
-2. **Extensions:** Load in pi and exercise the registered commands manually.
-3. **Bash scripts:** Run directly and verify output/exit codes.
-4. **Links:** Ensure reference links in SKILL.md resolve correctly relative to the skill directory.
+1. **Subagent extension:** Run `tests/subagent/run.sh` (Node built-in lifecycle/plan tests plus a `pi -ne` harness for protocol/FSM integration, abort/shutdown/truncation edge cases and real pi-tui rendering against golden fixtures). Requires Node 26+ and `pi`, no `npm install` or build step.
+2. **SKILL.md:** Check YAML frontmatter validity (no syntax errors, required fields present).
+3. **Other extensions:** Load in pi and exercise the registered commands manually.
+4. **Bash scripts:** Run directly and verify output/exit codes.
+5. **Links:** Ensure reference links in SKILL.md and README resolve correctly relative to their file directory.
 
 ## Git Workflow
 
